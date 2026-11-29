@@ -1,0 +1,1095 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/waterbottle/img/fluid.png">
+  <link rel="icon" href="/waterbottle/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="瓶子">
+  <meta name="keywords" content="成长，记录，技术，分享">
+  
+    <meta name="description" content="Docker Buildx 是 Docker CLI 的多平台构建插件，这里整理常用命令、Builder 实例管理以及 QEMU 交叉构建的用法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Docker Buildx 构建插件">
+<meta property="og:url" content="https://likemikusama.github.io/waterbottle/posts/891b/">
+<meta property="og:site_name" content="一个水瓶的灌装之路">
+<meta property="og:description" content="Docker Buildx 是 Docker CLI 的多平台构建插件，这里整理常用命令、Builder 实例管理以及 QEMU 交叉构建的用法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-07-15T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-29T03:27:29.941Z">
+<meta property="article:author" content="水瓶">
+<meta property="article:tag" content="Buildx">
+<meta property="article:tag" content="Docker">
+<meta property="article:tag" content="多平台构建">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+    <meta name="referrer" content="no-referrer-when-downgrade">
+  
+  
+  <title>Docker Buildx 构建插件 - 一个水瓶的灌装之路</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/KaTeX/0.16.2/katex.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/waterbottle/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/waterbottle/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/waterbottle/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"likemikusama.github.io","root":"/waterbottle/","version":"1.9.9","typing":{"enable":true,"typeSpeed":30,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/site/newloading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/waterbottle/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/waterbottle/js/utils.js" ></script>
+  <script  src="/waterbottle/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/waterbottle/">
+      <strong>一个水瓶的灌装之路</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>主页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/topics/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>技术专题</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/docs/" target="_self">
+                <i class="iconfont icon-book-fill"></i>
+                <span>文档中心</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>时间归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none">
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-home-fill"></i>
+                  <span>主页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/topics/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-category-fill"></i>
+                  <span>技术专题</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/docs/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-book-fill"></i>
+                  <span>文档中心</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/archives/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-archive-fill"></i>
+                  <span>时间归档</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-tags-fill"></i>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/about/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-user-fill"></i>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-search"></i>
+                <span>搜索</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="Color Toggle">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-dark" id="mobile-color-toggle-icon"></i>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/waterbottle/img/site/home_banner.jpg') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Docker Buildx 构建插件"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-author" aria-hidden="true"></i>
+        瓶子
+      </span>
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-07-16 00:00" pubdate>
+          2026年7月16日 凌晨
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3.2k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          32 分钟
+        
+      </span>
+    
+
+    
+    
+      
+        <span id="busuanzi_container_page_pv" style="display: none">
+          <i class="iconfont icon-eye" aria-hidden="true"></i>
+          <span id="busuanzi_value_page_pv"></span> 次
+        </span>
+        
+
+      
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Docker Buildx 构建插件</h1>
+            
+              <p id="updated-time" class="note note-info" style="">
+                
+                  
+                    本文最后更新于 2026年11月29日 上午
+                  
+                
+              </p>
+            
+            
+              <div class="markdown-body">
+                
+                <p>Docker Buildx 是 Docker CLI 的多平台构建插件，这里整理常用命令、Builder 实例管理以及 QEMU 交叉构建的用法。</p>
+<span id="more"></span>
+<h2 id="简介"><a class="markdownIt-Anchor" href="#简介"></a> 简介</h2>
+<p>Buildx 是 Docker CLI 的一个插件，通过 BuildKit 提供扩展构建能力。它提供了类似 <code>docker build</code> 的熟悉界面，同时解锁 BuildKit 的全部功能。</p>
+<p><strong>核心特性：</strong></p>
+<ul>
+<li>兼容 <code>docker build</code> 的 UI</li>
+<li>支持多个独立的 Builder 实例</li>
+<li>多节点构建，支持跨平台镜像</li>
+<li>与 Docker Compose 构建集成</li>
+<li>通过 Bake 提供高级构建能力</li>
+<li>支持 Docker 和 Kubernetes 容器驱动</li>
+</ul>
+<hr />
+<h2 id="安装方式"><a class="markdownIt-Anchor" href="#安装方式"></a> 安装方式</h2>
+<blockquote>
+<p>⚠️ Buildx 需要 <strong>Docker Engine 19.03 或更高版本</strong></p>
+</blockquote>
+<h3 id="方式一docker-desktopwindowsmacos"><a class="markdownIt-Anchor" href="#方式一docker-desktopwindowsmacos"></a> 方式一：Docker Desktop（Windows/macOS）</h3>
+<p>Docker Desktop 已自动包含 Buildx，无需额外安装。</p>
+<h3 id="方式二linux-包管理"><a class="markdownIt-Anchor" href="#方式二linux-包管理"></a> 方式二：Linux 包管理</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 通过 Docker 官方仓库安装</span><br><span class="hljs-built_in">sudo</span> apt-get install docker-buildx-plugin<br></code></pre></td></tr></table></figure>
+<h3 id="方式三手动下载安装推荐用于服务器"><a class="markdownIt-Anchor" href="#方式三手动下载安装推荐用于服务器"></a> 方式三：手动下载安装（推荐用于服务器）</h3>
+<p>从 <a target="_blank" rel="noopener" href="https://github.com/docker/buildx/releases">GitHub Releases</a> 下载二进制文件，放置到 CLI 插件目录：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 下载最新版本（以 v0.14.0 为例）</span><br>curl -Lo docker-buildx https://github.com/docker/buildx/releases/download/v0.14.0/buildx-v0.14.0.linux-amd64<br><br><span class="hljs-comment"># 移动到用户级插件目录</span><br><span class="hljs-built_in">mkdir</span> -p ~/.docker/cli-plugins<br><span class="hljs-built_in">mv</span> docker-buildx ~/.docker/cli-plugins/docker-buildx<br><br><span class="hljs-comment"># 添加执行权限</span><br><span class="hljs-built_in">chmod</span> +x ~/.docker/cli-plugins/docker-buildx<br></code></pre></td></tr></table></figure>
+<h3 id="插件目录对照表"><a class="markdownIt-Anchor" href="#插件目录对照表"></a> 插件目录对照表</h3>
+<table>
+<thead>
+<tr>
+<th>操作系统</th>
+<th>用户级目录</th>
+<th>系统级目录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux / macOS</td>
+<td><code>$HOME/.docker/cli-plugins</code></td>
+<td><code>/usr/local/lib/docker/cli-plugins</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%USERPROFILE%\.docker\cli-plugins</code></td>
+<td><code>C:\Program Files\Docker\cli-plugins</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="方式四通过源码构建"><a class="markdownIt-Anchor" href="#方式四通过源码构建"></a> 方式四：通过源码构建</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">git <span class="hljs-built_in">clone</span> https://github.com/docker/buildx.git &amp;&amp; <span class="hljs-built_in">cd</span> buildx<br>make install<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="基本使用"><a class="markdownIt-Anchor" href="#基本使用"></a> 基本使用</h2>
+<h3 id="构建镜像"><a class="markdownIt-Anchor" href="#构建镜像"></a> 构建镜像</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 基本构建（等同于 docker build）</span><br>docker buildx build -t myimage:latest .<br><br><span class="hljs-comment"># 构建并加载到本地 Docker</span><br>docker buildx build -t myimage:latest --load .<br><br><span class="hljs-comment"># 构建并推送到仓库</span><br>docker buildx build -t myimage:latest --push .<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>💡 Buildx 始终使用 BuildKit 引擎，<strong>无需设置</strong> <code>DOCKER_BUILDKIT=1</code></p>
+</blockquote>
+<hr />
+<h2 id="builder-实例管理"><a class="markdownIt-Anchor" href="#builder-实例管理"></a> Builder 实例管理</h2>
+<p>Buildx 支持创建独立的 Builder 实例，适用于 CI 环境或项目隔离。</p>
+<h3 id="常用命令"><a class="markdownIt-Anchor" href="#常用命令"></a> 常用命令</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 创建新的 Builder 实例</span><br>docker buildx create --name mybuilder --use<br><br><span class="hljs-comment"># 查看所有实例</span><br>docker buildx <span class="hljs-built_in">ls</span><br><br><span class="hljs-comment"># 查看当前实例详情</span><br>docker buildx inspect<br><br><span class="hljs-comment"># 切换实例</span><br>docker buildx use mybuilder<br><br><span class="hljs-comment"># 停止实例</span><br>docker buildx stop mybuilder<br><br><span class="hljs-comment"># 删除实例</span><br>docker buildx <span class="hljs-built_in">rm</span> mybuilder<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="驱动drivers"><a class="markdownIt-Anchor" href="#驱动drivers"></a> 驱动（Drivers）</h2>
+<p>驱动定义了构建在何处、如何执行：</p>
+<table>
+<thead>
+<tr>
+<th>驱动</th>
+<th>说明</th>
+<th>多平台支持</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker</code></td>
+<td>使用本地 Docker 守护进程</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>docker-container</code></td>
+<td>启动 BuildKit 容器</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>kubernetes</code></td>
+<td>在 K8s 集群中运行</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>remote</code></td>
+<td>连接远程 BuildKit 实例</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 使用 docker-container 驱动创建实例</span><br>docker buildx create --name mybuilder --driver docker-container --use<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="多平台构建"><a class="markdownIt-Anchor" href="#多平台构建"></a> 多平台构建</h2>
+<h3 id="指定目标平台"><a class="markdownIt-Anchor" href="#指定目标平台"></a> 指定目标平台</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 构建 amd64 和 arm64 平台镜像</span><br>docker buildx build --platform linux/amd64,linux/arm64 -t myimage:latest --push .<br></code></pre></td></tr></table></figure>
+<h3 id="三种跨平台构建策略"><a class="markdownIt-Anchor" href="#三种跨平台构建策略"></a> 三种跨平台构建策略</h3>
+<h4 id="1-qemu-模拟最简单"><a class="markdownIt-Anchor" href="#1-qemu-模拟最简单"></a> 1. QEMU 模拟（最简单）</h4>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 安装 QEMU 多架构支持</span><br>docker run --privileged --<span class="hljs-built_in">rm</span> tonistiigi/binfmt --install all<br><br><span class="hljs-comment"># 然后直接构建</span><br>docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t myimage:latest --push .<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>⚠️ 需要宿主机内核 &gt;= 4.8，binfmt-support &gt;= 2.1.7</p>
+</blockquote>
+<h4 id="2-多原生节点性能最佳"><a class="markdownIt-Anchor" href="#2-多原生节点性能最佳"></a> 2. 多原生节点（性能最佳）</h4>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 添加不同架构的构建节点</span><br>docker buildx create --use --name mybuild node-amd64<br>docker buildx create --append --name mybuild node-arm64<br><br><span class="hljs-comment"># 构建多平台镜像</span><br>docker buildx build --platform linux/amd64,linux/arm64 -t myimage:latest .<br></code></pre></td></tr></table></figure>
+<h4 id="3-多阶段交叉编译"><a class="markdownIt-Anchor" href="#3-多阶段交叉编译"></a> 3. 多阶段交叉编译</h4>
+<p>在 Dockerfile 中使用内置构建参数：</p>
+<figure class="highlight dockerfile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs dockerfile"><span class="hljs-comment"># syntax=docker/dockerfile:1</span><br><span class="hljs-keyword">FROM</span> --platform=$BUILDPLATFORM golang:alpine AS build<br><span class="hljs-keyword">ARG</span> TARGETPLATFORM<br><span class="hljs-keyword">ARG</span> BUILDPLATFORM<br><span class="hljs-keyword">RUN</span><span class="language-bash"> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;构建平台: <span class="hljs-variable">$BUILDPLATFORM</span>, 目标平台: <span class="hljs-variable">$TARGETPLATFORM</span>&quot;</span> &gt; /log</span><br><br><span class="hljs-keyword">FROM</span> alpine<br><span class="hljs-keyword">COPY</span><span class="language-bash"> --from=build /log /log</span><br></code></pre></td></tr></table></figure>
+<p>可用的构建参数：</p>
+<ul>
+<li><code>$BUILDPLATFORM</code> — 当前构建平台</li>
+<li><code>$TARGETPLATFORM</code> — 目标输出平台</li>
+<li><code>$TARGETOS</code> — 目标操作系统</li>
+<li><code>$TARGETARCH</code> — 目标架构</li>
+</ul>
+<hr />
+<h2 id="实用示例"><a class="markdownIt-Anchor" href="#实用示例"></a> 实用示例</h2>
+<h3 id="构建多平台镜像并推送"><a class="markdownIt-Anchor" href="#构建多平台镜像并推送"></a> 构建多平台镜像并推送</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 创建 BuildKit 构建器</span><br>docker buildx create --name multiarch --driver docker-container --use<br><br><span class="hljs-comment"># 构建并推送多平台镜像</span><br>docker buildx build \<br>  --platform linux/amd64,linux/arm64 \<br>  -t registry.example.com/myapp:latest \<br>  --push .<br></code></pre></td></tr></table></figure>
+<h3 id="使用-bake-进行高级构建"><a class="markdownIt-Anchor" href="#使用-bake-进行高级构建"></a> 使用 Bake 进行高级构建</h3>
+<p>创建 <code>docker-bake.hcl</code> 文件：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs hcl">group &quot;default&quot; &#123;<br>  targets = [&quot;app&quot;]<br>&#125;<br><br>target &quot;app&quot; &#123;<br>  dockerfile = &quot;Dockerfile&quot;<br>  platforms  = [&quot;linux/amd64&quot;, &quot;linux/arm64&quot;]<br>  tags       = [&quot;myapp:latest&quot;]<br>&#125;<br></code></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 使用 Bake 构建</span><br>docker buildx bake<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="与-docker-命令对比"><a class="markdownIt-Anchor" href="#与-docker-命令对比"></a> 与 Docker 命令对比</h2>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th><code>docker build</code></th>
+<th><code>docker buildx build</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>构建引擎</td>
+<td>传统 / BuildKit</td>
+<td>始终 BuildKit</td>
+</tr>
+<tr>
+<td>多平台构建</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>分布式缓存</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>多 Builder 实例</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>导出 OCI 格式</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Bake 构建</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="参考链接"><a class="markdownIt-Anchor" href="#参考链接"></a> 参考链接</h2>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://github.com/docker/buildx">GitHub 仓库</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.docker.com/build/buildx/">官方文档</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/moby/buildkit">BuildKit 文档</a></li>
+</ul>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/" class="category-chain-item">中间件与运维</a>
+  
+  
+    <span>></span>
+    
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/Docker/" class="category-chain-item">Docker</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/waterbottle/tags/Docker/" class="print-no-link">#Docker</a>
+      
+        <a href="/waterbottle/tags/Buildx/" class="print-no-link">#Buildx</a>
+      
+        <a href="/waterbottle/tags/%E5%A4%9A%E5%B9%B3%E5%8F%B0%E6%9E%84%E5%BB%BA/" class="print-no-link">#多平台构建</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Docker Buildx 构建插件</div>
+      <div>https://likemikusama.github.io/waterbottle/posts/891b/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>瓶子</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年7月16日</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>更新于</div>
+          <div>2026年11月29日</div>
+        </div>
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/4098/" title="Tabby SFTP跟随目录配置">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Tabby SFTP跟随目录配置</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/462e/" title="防火墙命令与配置">
+                        <span class="hidden-mobile">防火墙命令与配置</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+  
+  
+
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+    <div class="statistics">
+  
+  
+
+  
+    
+      <span id="busuanzi_container_site_pv" style="display: none">
+        总访问量 
+        <span id="busuanzi_value_site_pv"></span>
+         次
+      </span>
+    
+    
+      <span id="busuanzi_container_site_uv" style="display: none">
+        总访客数 
+        <span id="busuanzi_value_site_uv"></span>
+         人
+      </span>
+    
+    
+
+  
+
+</div>
+
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/waterbottle/js/events.js" ></script>
+<script  src="/waterbottle/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/waterbottle/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed);
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<span class="toc-toggle toc-toggle-expanded" aria-hidden="true">›</span>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+    expandAllToc();
+    bindTocToggle();
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/waterbottle/js/local-search.js" ></script>
+
+  <script defer src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/waterbottle/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

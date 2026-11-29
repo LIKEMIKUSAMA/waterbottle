@@ -1,0 +1,1733 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/waterbottle/img/fluid.png">
+  <link rel="icon" href="/waterbottle/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="瓶子">
+  <meta name="keywords" content="成长，记录，技术，分享">
+  
+    <meta name="description" content="本文用于规划和部署基于 Kylin V10 SP3 服务器版、离线网络、Docker + cri-dockerd 的 Kubernetes 集群。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="K8s集群部署规划与操作指南">
+<meta property="og:url" content="https://likemikusama.github.io/waterbottle/posts/e270/">
+<meta property="og:site_name" content="一个水瓶的灌装之路">
+<meta property="og:description" content="本文用于规划和部署基于 Kylin V10 SP3 服务器版、离线网络、Docker + cri-dockerd 的 Kubernetes 集群。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-09-01T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-29T03:26:39.186Z">
+<meta property="article:author" content="水瓶">
+<meta property="article:tag" content="K8s">
+<meta property="article:tag" content="Kubernetes">
+<meta property="article:tag" content="集群部署">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+    <meta name="referrer" content="no-referrer-when-downgrade">
+  
+  
+  <title>K8s集群部署规划与操作指南 - 一个水瓶的灌装之路</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/KaTeX/0.16.2/katex.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/waterbottle/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/waterbottle/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/waterbottle/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"likemikusama.github.io","root":"/waterbottle/","version":"1.9.9","typing":{"enable":true,"typeSpeed":30,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/site/newloading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/waterbottle/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/waterbottle/js/utils.js" ></script>
+  <script  src="/waterbottle/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/waterbottle/">
+      <strong>一个水瓶的灌装之路</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>主页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/topics/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>技术专题</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/docs/" target="_self">
+                <i class="iconfont icon-book-fill"></i>
+                <span>文档中心</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>时间归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none">
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-home-fill"></i>
+                  <span>主页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/topics/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-category-fill"></i>
+                  <span>技术专题</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/docs/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-book-fill"></i>
+                  <span>文档中心</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/archives/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-archive-fill"></i>
+                  <span>时间归档</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-tags-fill"></i>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/about/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-user-fill"></i>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-search"></i>
+                <span>搜索</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="Color Toggle">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-dark" id="mobile-color-toggle-icon"></i>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/waterbottle/img/site/home_banner.jpg') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="K8s集群部署规划与操作指南"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-author" aria-hidden="true"></i>
+        瓶子
+      </span>
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-02 00:00" pubdate>
+          2026年9月2日 凌晨
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          18k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          178 分钟
+        
+      </span>
+    
+
+    
+    
+      
+        <span id="busuanzi_container_page_pv" style="display: none">
+          <i class="iconfont icon-eye" aria-hidden="true"></i>
+          <span id="busuanzi_value_page_pv"></span> 次
+        </span>
+        
+
+      
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">K8s集群部署规划与操作指南</h1>
+            
+              <p id="updated-time" class="note note-info" style="">
+                
+                  
+                    本文最后更新于 2026年11月29日 上午
+                  
+                
+              </p>
+            
+            
+              <div class="markdown-body">
+                
+                <p>本文用于规划和部署基于 <strong>Kylin V10 SP3 服务器版、离线网络、Docker + cri-dockerd</strong> 的 Kubernetes 集群。</p>
+<span id="more"></span>
+<h2 id="适用边界"><a class="markdownIt-Anchor" href="#适用边界"></a> 适用边界</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">基线</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">操作系统</td>
+<td style="text-align:left">Kylin V10 SP3 服务器版</td>
+</tr>
+<tr>
+<td style="text-align:left">Kubernetes</td>
+<td style="text-align:left">v1.30.x</td>
+</tr>
+<tr>
+<td style="text-align:left">容器运行时</td>
+<td style="text-align:left">Docker + cri-dockerd</td>
+</tr>
+<tr>
+<td style="text-align:left">cri-dockerd</td>
+<td style="text-align:left">v0.3.14+</td>
+</tr>
+<tr>
+<td style="text-align:left">CNI</td>
+<td style="text-align:left">Calico v3.28.x</td>
+</tr>
+<tr>
+<td style="text-align:left">部署方式</td>
+<td style="text-align:left">kubeadm</td>
+</tr>
+<tr>
+<td style="text-align:left">网络环境</td>
+<td style="text-align:left">离线内网</td>
+</tr>
+<tr>
+<td style="text-align:left">高可用组件</td>
+<td style="text-align:left">keepalived + haproxy</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Kubernetes 从 v1.24 起移除了 dockershim。如果继续保留 Docker，必须通过 cri-dockerd 对接 kubelet。</p>
+</blockquote>
+<h2 id="目录"><a class="markdownIt-Anchor" href="#目录"></a> 目录</h2>
+<ul>
+<li><a href="#%E9%9B%86%E7%BE%A4%E8%A7%84%E6%A8%A1%E8%A7%84%E5%88%92">集群规模规划</a></li>
+<li><a href="#%E8%8A%82%E7%82%B9%E8%A7%92%E8%89%B2%E5%AE%9A%E4%B9%89">节点角色定义</a></li>
+<li><a href="#%E9%83%A8%E7%BD%B2%E5%89%8D%E8%A7%84%E5%88%92%E6%B8%85%E5%8D%95">部署前规划清单</a></li>
+<li><a href="#%E7%A6%BB%E7%BA%BF%E8%B5%84%E6%BA%90%E6%B8%85%E5%8D%95">离线资源清单</a></li>
+<li><a href="#%E6%89%80%E6%9C%89%E8%8A%82%E7%82%B9%E9%80%9A%E7%94%A8%E5%88%9D%E5%A7%8B%E5%8C%96">所有节点通用初始化</a></li>
+<li><a href="#docker-%E4%B8%8E-cri-dockerd-%E9%85%8D%E7%BD%AE">Docker 与 cri-dockerd 配置</a></li>
+<li><a href="#kubernetes-%E7%BB%84%E4%BB%B6%E5%AE%89%E8%A3%85">Kubernetes 组件安装</a></li>
+<li><a href="#%E9%AB%98%E5%8F%AF%E7%94%A8%E5%85%A5%E5%8F%A3%E9%85%8D%E7%BD%AE">高可用入口配置</a></li>
+<li><a href="#%E9%9B%86%E7%BE%A4%E5%88%9D%E5%A7%8B%E5%8C%96">集群初始化</a></li>
+<li><a href="#%E7%BD%91%E7%BB%9C%E6%8F%92%E4%BB%B6%E9%83%A8%E7%BD%B2">网络插件部署</a></li>
+<li><a href="#%E9%83%A8%E7%BD%B2%E5%90%8E%E9%AA%8C%E8%AF%81">部署后验证</a></li>
+<li><a href="#%E6%89%A9%E5%AE%B9%E7%BC%A9%E5%AE%B9%E4%B8%8E%E6%97%A5%E5%B8%B8%E8%BF%90%E7%BB%B4">扩容缩容与日常运维</a></li>
+<li><a href="#etcd-%E5%A4%87%E4%BB%BD%E4%B8%8E%E6%81%A2%E5%A4%8D">etcd 备份与恢复</a></li>
+<li><a href="#%E8%AF%81%E4%B9%A6%E4%B8%8E%E4%BB%A4%E7%89%8C%E7%BB%B4%E6%8A%A4">证书与令牌维护</a></li>
+<li><a href="#%E5%8D%87%E7%BA%A7%E7%BB%B4%E6%8A%A4">升级维护</a></li>
+<li><a href="#%E9%BA%92%E9%BA%9F-v10-sp3-%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9">麒麟 V10 SP3 注意事项</a></li>
+<li><a href="#%E5%B8%B8%E8%A7%81%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5">常见故障排查</a></li>
+</ul>
+<hr />
+<h2 id="集群规模规划"><a class="markdownIt-Anchor" href="#集群规模规划"></a> 集群规模规划</h2>
+<h3 id="规模分类"><a class="markdownIt-Anchor" href="#规模分类"></a> 规模分类</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">规模</th>
+<th style="text-align:center">节点数</th>
+<th style="text-align:left">推荐架构</th>
+<th style="text-align:left">适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">小规模</td>
+<td style="text-align:center">2-5 台</td>
+<td style="text-align:left">精简架构，必要时 Master 混合调度</td>
+<td style="text-align:left">学习、测试、边缘、内部工具</td>
+</tr>
+<tr>
+<td style="text-align:left">中规模</td>
+<td style="text-align:center">6-15 台</td>
+<td style="text-align:left">3 Master + N Worker + VIP</td>
+<td style="text-align:left">部门级生产、私有云基础平台</td>
+</tr>
+<tr>
+<td style="text-align:left">大规模</td>
+<td style="text-align:center">15 台以上</td>
+<td style="text-align:left">控制面、etcd、基础设施、业务节点分离</td>
+<td style="text-align:left">企业级生产、多租户平台</td>
+</tr>
+</tbody>
+</table>
+<h3 id="小规模方案"><a class="markdownIt-Anchor" href="#小规模方案"></a> 小规模方案</h3>
+<h4 id="4-台3-master-混合调度-1-worker"><a class="markdownIt-Anchor" href="#4-台3-master-混合调度-1-worker"></a> 4 台：3 Master 混合调度 + 1 Worker</h4>
+<p>适合资源有限但希望保留控制面高可用的场景。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">node01  Control Plane + etcd + Worker<br>node02  Control Plane + etcd + Worker<br>node03  Control Plane + etcd + Worker<br>node04  Worker<br>vip     192.168.x.100<br></code></pre></td></tr></table></figure>
+<p>部署后如需让 Master 运行业务 Pod，去除控制面污点：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl taint nodes --all node-role.kubernetes.io/control-plane:NoSchedule-<br></code></pre></td></tr></table></figure>
+<p>建议给 Master 配置 kubelet 资源预留：</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-attr">systemReserved:</span><br>  <span class="hljs-attr">cpu:</span> <span class="hljs-string">&quot;500m&quot;</span><br>  <span class="hljs-attr">memory:</span> <span class="hljs-string">&quot;1Gi&quot;</span><br><span class="hljs-attr">kubeReserved:</span><br>  <span class="hljs-attr">cpu:</span> <span class="hljs-string">&quot;500m&quot;</span><br>  <span class="hljs-attr">memory:</span> <span class="hljs-string">&quot;1Gi&quot;</span><br><span class="hljs-attr">evictionHard:</span><br>  <span class="hljs-attr">memory.available:</span> <span class="hljs-string">&quot;500Mi&quot;</span><br>  <span class="hljs-attr">nodefs.available:</span> <span class="hljs-string">&quot;10%&quot;</span><br></code></pre></td></tr></table></figure>
+<p>配置文件位置：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">vi /var/lib/kubelet/config.yaml<br>systemctl restart kubelet<br></code></pre></td></tr></table></figure>
+<h4 id="4-台1-master-3-worker"><a class="markdownIt-Anchor" href="#4-台1-master-3-worker"></a> 4 台：1 Master + 3 Worker</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">node01  Control Plane + etcd<br>node02  Worker<br>node03  Worker<br>node04  Worker<br></code></pre></td></tr></table></figure>
+<p>适合测试、开发、非关键业务。缺点是 Master 和 etcd 均存在单点故障，必须配套 etcd 定时备份。</p>
+<h4 id="3-台1-master-2-worker"><a class="markdownIt-Anchor" href="#3-台1-master-2-worker"></a> 3 台：1 Master + 2 Worker</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">node01  Control Plane + etcd<br>node02  Worker<br>node03  Worker<br></code></pre></td></tr></table></figure>
+<p>仅建议用于学习、POC 和功能验证。</p>
+<h4 id="2-台1-master-1-worker"><a class="markdownIt-Anchor" href="#2-台1-master-1-worker"></a> 2 台：1 Master + 1 Worker</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">node01  Control Plane + etcd<br>node02  Worker<br></code></pre></td></tr></table></figure>
+<p>仅用于验证流程，不建议承载业务。</p>
+<blockquote>
+<p>不建议部署 2 Master。etcd Raft 成员应保持奇数，2 个 etcd 成员容忍 0 个成员故障，实际可用性并不优于单节点。</p>
+</blockquote>
+<h3 id="中规模方案"><a class="markdownIt-Anchor" href="#中规模方案"></a> 中规模方案</h3>
+<h4 id="10-台3-master-7-worker"><a class="markdownIt-Anchor" href="#10-台3-master-7-worker"></a> 10 台：3 Master + 7 Worker</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">master01  Control Plane + etcd + keepalived + haproxy<br>master02  Control Plane + etcd + keepalived + haproxy<br>master03  Control Plane + etcd + keepalived + haproxy<br>worker01  Worker<br>worker02  Worker<br>worker03  Worker<br>worker04  Worker<br>worker05  Worker<br>worker06  Worker<br>worker07  Worker<br>vip       192.168.x.100:8443<br></code></pre></td></tr></table></figure>
+<p>策略：</p>
+<ul>
+<li>3 台 Master 均部署 keepalived + haproxy。</li>
+<li>Worker 统一通过 <code>VIP:8443</code> 连接 API Server。</li>
+<li>Master 默认保留 <code>NoSchedule</code> 污点，不承载普通业务。</li>
+<li>etcd 与控制面堆叠部署，便于管理并节省节点。</li>
+</ul>
+<h4 id="6-台3-master-3-worker"><a class="markdownIt-Anchor" href="#6-台3-master-3-worker"></a> 6 台：3 Master + 3 Worker</h4>
+<p>这是最小生产 HA 配置。资源紧张时，可对部分系统组件设置专用 <code>nodeSelector</code> 或容忍度，避免业务 Pod 挤占控制面资源。</p>
+<h3 id="大规模方案"><a class="markdownIt-Anchor" href="#大规模方案"></a> 大规模方案</h3>
+<h4 id="20-台示例"><a class="markdownIt-Anchor" href="#20-台示例"></a> 20 台示例</h4>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">角色</th>
+<th style="text-align:center">数量</th>
+<th style="text-align:left">部署内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Master</td>
+<td style="text-align:center">3</td>
+<td style="text-align:left">kube-apiserver、kube-scheduler、kube-controller-manager</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd</td>
+<td style="text-align:center">3</td>
+<td style="text-align:left">独立 etcd 集群</td>
+</tr>
+<tr>
+<td style="text-align:left">Worker-通用</td>
+<td style="text-align:center">8</td>
+<td style="text-align:left">常规业务 Pod</td>
+</tr>
+<tr>
+<td style="text-align:left">Worker-专用</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">GPU、高 IO、大数据等特殊负载</td>
+</tr>
+<tr>
+<td style="text-align:left">基础设施</td>
+<td style="text-align:center">2</td>
+<td style="text-align:left">Ingress、监控、日志、Harbor、存储入口</td>
+</tr>
+</tbody>
+</table>
+<p>分离原则：</p>
+<ul>
+<li>etcd 独立：降低磁盘 IO、网络延迟和业务负载对集群状态存储的影响。</li>
+<li>Ingress 独立：稳定流量入口，便于绑定外部 LB 或防火墙策略。</li>
+<li>监控/日志独立：Prometheus、Loki、ELK 等组件资源消耗较大。</li>
+<li>镜像仓库独立：Harbor 需要稳定磁盘和备份策略。</li>
+<li>Worker 分组：通过 Label、Taint、Toleration 做负载隔离。</li>
+</ul>
+<h3 id="决策速查表"><a class="markdownIt-Anchor" href="#决策速查表"></a> 决策速查表</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">决策项</th>
+<th style="text-align:left">2-3 台</th>
+<th style="text-align:left">4-5 台</th>
+<th style="text-align:left">6-15 台</th>
+<th style="text-align:left">15 台以上</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Master 数量</td>
+<td style="text-align:left">1</td>
+<td style="text-align:left">1 或 3</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">3</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd 部署</td>
+<td style="text-align:left">与 Master 同节点</td>
+<td style="text-align:left">与 Master 同节点</td>
+<td style="text-align:left">与 Master 同节点</td>
+<td style="text-align:left">独立 3 节点</td>
+</tr>
+<tr>
+<td style="text-align:left">Worker 数量</td>
+<td style="text-align:left">1-2</td>
+<td style="text-align:left">1-2 或混合调度</td>
+<td style="text-align:left">3-12</td>
+<td style="text-align:left">9+</td>
+</tr>
+<tr>
+<td style="text-align:left">VIP</td>
+<td style="text-align:left">不需要</td>
+<td style="text-align:left">3 Master 时需要</td>
+<td style="text-align:left">需要</td>
+<td style="text-align:left">需要</td>
+</tr>
+<tr>
+<td style="text-align:left">haproxy</td>
+<td style="text-align:left">不需要</td>
+<td style="text-align:left">3 Master 时需要</td>
+<td style="text-align:left">需要</td>
+<td style="text-align:left">需要</td>
+</tr>
+<tr>
+<td style="text-align:left">Master 运行业务</td>
+<td style="text-align:left">可接受</td>
+<td style="text-align:left">资源紧张时可接受</td>
+<td style="text-align:left">不建议</td>
+<td style="text-align:left">不允许</td>
+</tr>
+<tr>
+<td style="text-align:left">Harbor</td>
+<td style="text-align:left">可选</td>
+<td style="text-align:left">可选</td>
+<td style="text-align:left">建议</td>
+<td style="text-align:left">必须</td>
+</tr>
+<tr>
+<td style="text-align:left">监控</td>
+<td style="text-align:left">简单检查</td>
+<td style="text-align:left">可选</td>
+<td style="text-align:left">Prometheus</td>
+<td style="text-align:left">Prometheus + Grafana + AlertManager</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="节点角色定义"><a class="markdownIt-Anchor" href="#节点角色定义"></a> 节点角色定义</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">角色</th>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Control Plane</td>
+<td style="text-align:left">kube-apiserver、kube-scheduler、kube-controller-manager、kubelet、kube-proxy</td>
+<td style="text-align:left">集群管理入口、调度决策和控制循环</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd</td>
+<td style="text-align:left">etcd</td>
+<td style="text-align:left">保存 Kubernetes 全部集群状态</td>
+</tr>
+<tr>
+<td style="text-align:left">Worker</td>
+<td style="text-align:left">kubelet、kube-proxy、Docker、cri-dockerd、CNI Pod</td>
+<td style="text-align:left">运行业务 Pod</td>
+</tr>
+<tr>
+<td style="text-align:left">HA 入口</td>
+<td style="text-align:left">keepalived、haproxy</td>
+<td style="text-align:left">提供 API Server VIP 和负载均衡</td>
+</tr>
+<tr>
+<td style="text-align:left">基础设施</td>
+<td style="text-align:left">Ingress、Prometheus、Grafana、Loki/ELK、Harbor、NFS/Ceph</td>
+<td style="text-align:left">承载平台基础能力</td>
+</tr>
+</tbody>
+</table>
+<h3 id="常用端口"><a class="markdownIt-Anchor" href="#常用端口"></a> 常用端口</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:center">端口</th>
+<th style="text-align:left">节点</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">kube-apiserver</td>
+<td style="text-align:center">6443</td>
+<td style="text-align:left">Master</td>
+<td style="text-align:left">Kubernetes API</td>
+</tr>
+<tr>
+<td style="text-align:left">haproxy</td>
+<td style="text-align:center">8443</td>
+<td style="text-align:left">Master</td>
+<td style="text-align:left">API Server 负载均衡入口</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd client</td>
+<td style="text-align:center">2379</td>
+<td style="text-align:left">etcd/Master</td>
+<td style="text-align:left">etcd 客户端访问</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd peer</td>
+<td style="text-align:center">2380</td>
+<td style="text-align:left">etcd/Master</td>
+<td style="text-align:left">etcd 成员通信</td>
+</tr>
+<tr>
+<td style="text-align:left">kubelet</td>
+<td style="text-align:center">10250</td>
+<td style="text-align:left">所有节点</td>
+<td style="text-align:left">节点代理</td>
+</tr>
+<tr>
+<td style="text-align:left">kube-scheduler</td>
+<td style="text-align:center">10259</td>
+<td style="text-align:left">Master</td>
+<td style="text-align:left">调度器健康检查</td>
+</tr>
+<tr>
+<td style="text-align:left">kube-controller-manager</td>
+<td style="text-align:center">10257</td>
+<td style="text-align:left">Master</td>
+<td style="text-align:left">控制器健康检查</td>
+</tr>
+<tr>
+<td style="text-align:left">kube-proxy</td>
+<td style="text-align:center">10256</td>
+<td style="text-align:left">所有节点</td>
+<td style="text-align:left">kube-proxy 健康检查</td>
+</tr>
+<tr>
+<td style="text-align:left">NodePort</td>
+<td style="text-align:center">30000-32767</td>
+<td style="text-align:left">Worker</td>
+<td style="text-align:left">NodePort 服务暴露</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="部署前规划清单"><a class="markdownIt-Anchor" href="#部署前规划清单"></a> 部署前规划清单</h2>
+<h3 id="基础信息表"><a class="markdownIt-Anchor" href="#基础信息表"></a> 基础信息表</h3>
+<p>部署前先固定以下信息，避免初始化后反复调整：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">示例</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">主机名</td>
+<td style="text-align:left">master01、worker01</td>
+<td style="text-align:left">所有节点唯一</td>
+</tr>
+<tr>
+<td style="text-align:left">节点 IP</td>
+<td style="text-align:left">192.168.10.11</td>
+<td style="text-align:left">建议使用静态 IP</td>
+</tr>
+<tr>
+<td style="text-align:left">VIP</td>
+<td style="text-align:left">192.168.10.100</td>
+<td style="text-align:left">不能被 DHCP 分配</td>
+</tr>
+<tr>
+<td style="text-align:left">网卡名</td>
+<td style="text-align:left">ens18</td>
+<td style="text-align:left">keepalived 需要使用</td>
+</tr>
+<tr>
+<td style="text-align:left">Pod CIDR</td>
+<td style="text-align:left">10.244.0.0/16</td>
+<td style="text-align:left">必须和 Calico 配置一致</td>
+</tr>
+<tr>
+<td style="text-align:left">Service CIDR</td>
+<td style="text-align:left">10.96.0.0/12</td>
+<td style="text-align:left">不能和宿主机网段、Pod CIDR 冲突</td>
+</tr>
+<tr>
+<td style="text-align:left">API 入口</td>
+<td style="text-align:left">192.168.10.100:8443</td>
+<td style="text-align:left">多 Master 使用 VIP</td>
+</tr>
+<tr>
+<td style="text-align:left">DNS 域名</td>
+<td style="text-align:left">cluster.local</td>
+<td style="text-align:left">kubeadm 默认值</td>
+</tr>
+<tr>
+<td style="text-align:left">离线目录</td>
+<td style="text-align:left">/offline</td>
+<td style="text-align:left">RPM、镜像、清单统一放置</td>
+</tr>
+</tbody>
+</table>
+<h3 id="节点配置建议"><a class="markdownIt-Anchor" href="#节点配置建议"></a> 节点配置建议</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">角色</th>
+<th style="text-align:center">CPU</th>
+<th style="text-align:center">内存</th>
+<th style="text-align:center">系统盘</th>
+<th style="text-align:center">数据盘</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Master</td>
+<td style="text-align:center">4C+</td>
+<td style="text-align:center">8G+</td>
+<td style="text-align:center">100G+</td>
+<td style="text-align:center">可选</td>
+<td style="text-align:left">小规模混合调度需更高配置</td>
+</tr>
+<tr>
+<td style="text-align:left">Worker</td>
+<td style="text-align:center">8C+</td>
+<td style="text-align:center">16G+</td>
+<td style="text-align:center">100G+</td>
+<td style="text-align:center">按业务</td>
+<td style="text-align:left">按 Pod 资源请求规划</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd</td>
+<td style="text-align:center">4C+</td>
+<td style="text-align:center">8G+</td>
+<td style="text-align:center">100G+ SSD</td>
+<td style="text-align:center">建议独立</td>
+<td style="text-align:left">重视低延迟磁盘</td>
+</tr>
+<tr>
+<td style="text-align:left">基础设施</td>
+<td style="text-align:center">8C+</td>
+<td style="text-align:center">16G+</td>
+<td style="text-align:center">100G+</td>
+<td style="text-align:center">500G+</td>
+<td style="text-align:left">Harbor、日志和监控需要大磁盘</td>
+</tr>
+</tbody>
+</table>
+<h3 id="上线前检查"><a class="markdownIt-Anchor" href="#上线前检查"></a> 上线前检查</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 主机名唯一</span><br>hostname<br><br><span class="hljs-comment"># IP 和路由正确</span><br>ip addr<br>ip route<br><br><span class="hljs-comment"># DNS 或 hosts 可解析所有节点</span><br>getent hosts master01<br><br><span class="hljs-comment"># 时间同步状态正常</span><br>chronyc tracking<br><br><span class="hljs-comment"># swap 已关闭</span><br>swapon --show<br><br><span class="hljs-comment"># Docker 可用</span><br>docker info<br><br><span class="hljs-comment"># 关键内核模块可加载</span><br>lsmod | egrep <span class="hljs-string">&#x27;overlay|br_netfilter|ip_vs|nf_conntrack&#x27;</span><br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="离线资源清单"><a class="markdownIt-Anchor" href="#离线资源清单"></a> 离线资源清单</h2>
+<p>所有资源在联网机器准备，打包后传入内网。</p>
+<h3 id="目录结构"><a class="markdownIt-Anchor" href="#目录结构"></a> 目录结构</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text">/offline/<br>├── rpms/<br>│   ├── kubelet-1.30.*.rpm<br>│   ├── kubeadm-1.30.*.rpm<br>│   ├── kubectl-1.30.*.rpm<br>│   ├── cri-dockerd-0.3.14*.rpm<br>│   ├── libcgroup-*.rpm<br>│   ├── keepalived-*.rpm<br>│   └── haproxy-*.rpm<br>├── images/<br>│   ├── k8s-images.tar<br>│   ├── calico-images.tar<br>│   └── app-images.tar<br>├── cni/<br>│   └── calico.yaml<br>├── manifests/<br>│   ├── kubeadm-init.yaml<br>│   └── kubeadm-join-control-plane.yaml<br>└── scripts/<br>    ├── 00-check.sh<br>    ├── 01-init-node.sh<br>    └── 02-load-images.sh<br></code></pre></td></tr></table></figure>
+<h3 id="kubernetes-镜像"><a class="markdownIt-Anchor" href="#kubernetes-镜像"></a> Kubernetes 镜像</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">registry.aliyuncs.com/google_containers/kube-apiserver:v1.30.0<br>registry.aliyuncs.com/google_containers/kube-controller-manager:v1.30.0<br>registry.aliyuncs.com/google_containers/kube-scheduler:v1.30.0<br>registry.aliyuncs.com/google_containers/kube-proxy:v1.30.0<br>registry.aliyuncs.com/google_containers/pause:3.9<br>registry.aliyuncs.com/google_containers/etcd:3.5.12-0<br>registry.aliyuncs.com/google_containers/coredns:v1.11.1<br></code></pre></td></tr></table></figure>
+<h3 id="calico-镜像"><a class="markdownIt-Anchor" href="#calico-镜像"></a> Calico 镜像</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">calico/node:v3.28.0<br>calico/cni:v3.28.0<br>calico/kube-controllers:v3.28.0<br></code></pre></td></tr></table></figure>
+<h3 id="镜像导出示例"><a class="markdownIt-Anchor" href="#镜像导出示例"></a> 镜像导出示例</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker pull registry.aliyuncs.com/google_containers/kube-apiserver:v1.30.0<br>docker pull registry.aliyuncs.com/google_containers/kube-controller-manager:v1.30.0<br>docker pull registry.aliyuncs.com/google_containers/kube-scheduler:v1.30.0<br>docker pull registry.aliyuncs.com/google_containers/kube-proxy:v1.30.0<br>docker pull registry.aliyuncs.com/google_containers/pause:3.9<br>docker pull registry.aliyuncs.com/google_containers/etcd:3.5.12-0<br>docker pull registry.aliyuncs.com/google_containers/coredns:v1.11.1<br><br>docker save -o k8s-images.tar \<br>  registry.aliyuncs.com/google_containers/kube-apiserver:v1.30.0 \<br>  registry.aliyuncs.com/google_containers/kube-controller-manager:v1.30.0 \<br>  registry.aliyuncs.com/google_containers/kube-scheduler:v1.30.0 \<br>  registry.aliyuncs.com/google_containers/kube-proxy:v1.30.0 \<br>  registry.aliyuncs.com/google_containers/pause:3.9 \<br>  registry.aliyuncs.com/google_containers/etcd:3.5.12-0 \<br>  registry.aliyuncs.com/google_containers/coredns:v1.11.1<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="所有节点通用初始化"><a class="markdownIt-Anchor" href="#所有节点通用初始化"></a> 所有节点通用初始化</h2>
+<h3 id="设置主机名与-hosts"><a class="markdownIt-Anchor" href="#设置主机名与-hosts"></a> 设置主机名与 hosts</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs bash">hostnamectl set-hostname &lt;节点名&gt;<br><br><span class="hljs-built_in">cat</span> &gt;&gt; /etc/hosts &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>192.168.10.11 master01<br>192.168.10.12 master02<br>192.168.10.13 master03<br>192.168.10.21 worker01<br>192.168.10.22 worker02<br>192.168.10.100 k8s-api-vip<br>EOF<br></code></pre></td></tr></table></figure>
+<h3 id="关闭-swap-selinux-防火墙"><a class="markdownIt-Anchor" href="#关闭-swap-selinux-防火墙"></a> 关闭 swap、SELinux、防火墙</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash">swapoff -a<br>sed -i <span class="hljs-string">&#x27;/swap/s/^/#/&#x27;</span> /etc/fstab<br><br>setenforce 0<br>sed -i <span class="hljs-string">&#x27;s/^SELINUX=enforcing/SELINUX=disabled/&#x27;</span> /etc/selinux/config<br><br>systemctl <span class="hljs-built_in">disable</span> --now firewalld<br></code></pre></td></tr></table></figure>
+<h3 id="麒麟-kysec-检查"><a class="markdownIt-Anchor" href="#麒麟-kysec-检查"></a> 麒麟 kysec 检查</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">getstatus<br><br><span class="hljs-comment"># 如返回 enable，按现场安全要求确认后执行</span><br>setstatus <span class="hljs-built_in">disable</span><br></code></pre></td></tr></table></figure>
+<h3 id="内核模块"><a class="markdownIt-Anchor" href="#内核模块"></a> 内核模块</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cat</span> &gt; /etc/modules-load.d/k8s.conf &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>overlay<br>br_netfilter<br>ip_vs<br>ip_vs_rr<br>ip_vs_wrr<br>ip_vs_sh<br>nf_conntrack<br>EOF<br><br>systemctl restart systemd-modules-load<br>modprobe overlay<br>modprobe br_netfilter<br>modprobe ip_vs<br>modprobe ip_vs_rr<br>modprobe ip_vs_wrr<br>modprobe ip_vs_sh<br>modprobe nf_conntrack<br></code></pre></td></tr></table></figure>
+<h3 id="网络参数"><a class="markdownIt-Anchor" href="#网络参数"></a> 网络参数</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cat</span> &gt; /etc/sysctl.d/k8s.conf &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>net.bridge.bridge-nf-call-iptables  = 1<br>net.bridge.bridge-nf-call-ip6tables = 1<br>net.ipv4.ip_forward                 = 1<br>net.ipv4.ip_nonlocal_bind           = 1<br>vm.swappiness                       = 0<br>EOF<br><br>sysctl --system<br></code></pre></td></tr></table></figure>
+<h3 id="时间同步"><a class="markdownIt-Anchor" href="#时间同步"></a> 时间同步</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl <span class="hljs-built_in">enable</span> --now chronyd<br>chronyc sources -v<br>chronyc tracking<br></code></pre></td></tr></table></figure>
+<p>离线环境建议指定内网 NTP 源：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">vi /etc/chrony.conf<br>systemctl restart chronyd<br></code></pre></td></tr></table></figure>
+<h3 id="克隆虚拟机处理"><a class="markdownIt-Anchor" href="#克隆虚拟机处理"></a> 克隆虚拟机处理</h3>
+<p>如果节点来自同一个虚拟机模板，必须重置 machine-id，并确认 MAC 地址唯一。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">truncate</span> -s 0 /etc/machine-id<br><span class="hljs-built_in">rm</span> -f /var/lib/dbus/machine-id<br>systemd-machine-id-setup<br>ip <span class="hljs-built_in">link</span> show<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="docker-与-cri-dockerd-配置"><a class="markdownIt-Anchor" href="#docker-与-cri-dockerd-配置"></a> Docker 与 cri-dockerd 配置</h2>
+<h3 id="docker-daemonjson"><a class="markdownIt-Anchor" href="#docker-daemonjson"></a> Docker daemon.json</h3>
+<p>所有节点保持 Docker 与 kubelet 使用 <code>systemd</code> cgroup 驱动。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">mkdir</span> -p /etc/docker<br><br><span class="hljs-built_in">cat</span> &gt; /etc/docker/daemon.json &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>&#123;<br>  <span class="hljs-string">&quot;exec-opts&quot;</span>: [<span class="hljs-string">&quot;native.cgroupdriver=systemd&quot;</span>],<br>  <span class="hljs-string">&quot;log-driver&quot;</span>: <span class="hljs-string">&quot;json-file&quot;</span>,<br>  <span class="hljs-string">&quot;log-opts&quot;</span>: &#123;<br>    <span class="hljs-string">&quot;max-size&quot;</span>: <span class="hljs-string">&quot;100m&quot;</span>,<br>    <span class="hljs-string">&quot;max-file&quot;</span>: <span class="hljs-string">&quot;3&quot;</span><br>  &#125;,<br>  <span class="hljs-string">&quot;storage-driver&quot;</span>: <span class="hljs-string">&quot;overlay2&quot;</span><br>&#125;<br>EOF<br><br>systemctl daemon-reload<br>systemctl <span class="hljs-built_in">enable</span> --now docker<br>systemctl restart docker<br>docker info | grep -i <span class="hljs-string">&#x27;Cgroup Driver&#x27;</span><br></code></pre></td></tr></table></figure>
+<h3 id="安装-cri-dockerd"><a class="markdownIt-Anchor" href="#安装-cri-dockerd"></a> 安装 cri-dockerd</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cd</span> /offline/rpms<br>rpm -ivh libcgroup-*.rpm<br>rpm -ivh cri-dockerd-0.3.14*.rpm<br></code></pre></td></tr></table></figure>
+<h3 id="cri-dockerservice"><a class="markdownIt-Anchor" href="#cri-dockerservice"></a> cri-docker.service</h3>
+<p>如 RPM 未自动生成正确服务文件，可手动覆盖：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cat</span> &gt; /lib/systemd/system/cri-docker.service &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>[Unit]<br>Description=CRI Interface <span class="hljs-keyword">for</span> Docker Engine<br>After=network-online.target firewalld.service docker.service<br>Wants=network-online.target<br>Requires=docker.service<br><br>[Service]<br>Type=notify<br>ExecStart=/usr/bin/cri-dockerd \<br>  --container-runtime-endpoint fd:// \<br>  --pod-infra-container-image=registry.aliyuncs.com/google_containers/pause:3.9<br>ExecReload=/bin/kill -s HUP <span class="hljs-variable">$MAINPID</span><br>TimeoutSec=0<br>RestartSec=2<br>Restart=always<br>LimitNOFILE=1048576<br>LimitNPROC=infinity<br>LimitCORE=infinity<br>TasksMax=infinity<br>Delegate=<span class="hljs-built_in">yes</span><br>KillMode=process<br><br>[Install]<br>WantedBy=multi-user.target<br>EOF<br><br>systemctl daemon-reload<br>systemctl <span class="hljs-built_in">enable</span> --now cri-docker<br></code></pre></td></tr></table></figure>
+<p>验证：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl status cri-docker<br><span class="hljs-built_in">ls</span> -la /var/run/cri-dockerd.sock<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="kubernetes-组件安装"><a class="markdownIt-Anchor" href="#kubernetes-组件安装"></a> Kubernetes 组件安装</h2>
+<p>所有节点安装 kubelet、kubeadm、kubectl，并先启用 kubelet。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cd</span> /offline/rpms<br>rpm -ivh kubelet-1.30.*.rpm kubeadm-1.30.*.rpm kubectl-1.30.*.rpm<br>systemctl <span class="hljs-built_in">enable</span> kubelet<br></code></pre></td></tr></table></figure>
+<p>建议锁定版本，避免误升级：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">rpm -qa | egrep <span class="hljs-string">&#x27;kubelet|kubeadm|kubectl&#x27;</span><br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="高可用入口配置"><a class="markdownIt-Anchor" href="#高可用入口配置"></a> 高可用入口配置</h2>
+<p>多 Master 场景使用 keepalived 提供 VIP，haproxy 转发到各 Master 的 <code>6443</code>。</p>
+<h3 id="haproxy-配置"><a class="markdownIt-Anchor" href="#haproxy-配置"></a> haproxy 配置</h3>
+<p>所有 Master 安装并配置：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cat</span> &gt; /etc/haproxy/haproxy.cfg &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>global<br>    <span class="hljs-built_in">log</span> /dev/log local0<br>    <span class="hljs-built_in">log</span> /dev/log local1 notice<br>    daemon<br>    maxconn 4096<br><br>defaults<br>    <span class="hljs-built_in">log</span> global<br>    mode tcp<br>    option tcplog<br>    option dontlognull<br>    <span class="hljs-built_in">timeout</span> connect 5s<br>    <span class="hljs-built_in">timeout</span> client  50s<br>    <span class="hljs-built_in">timeout</span> server  50s<br><br>frontend kubernetes-apiserver<br>    <span class="hljs-built_in">bind</span> *:8443<br>    default_backend kubernetes-apiserver<br><br>backend kubernetes-apiserver<br>    balance roundrobin<br>    option tcp-check<br>    server master01 192.168.10.11:6443 check<br>    server master02 192.168.10.12:6443 check<br>    server master03 192.168.10.13:6443 check<br>EOF<br><br>systemctl <span class="hljs-built_in">enable</span> --now haproxy<br>systemctl status haproxy<br></code></pre></td></tr></table></figure>
+<h3 id="keepalived-检查脚本"><a class="markdownIt-Anchor" href="#keepalived-检查脚本"></a> keepalived 检查脚本</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">mkdir</span> -p /etc/keepalived/scripts<br><br><span class="hljs-built_in">cat</span> &gt; /etc/keepalived/scripts/check_haproxy.sh &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br><span class="hljs-comment">#!/bin/bash</span><br>pidof haproxy &gt;/dev/null 2&gt;&amp;1<br>EOF<br><br><span class="hljs-built_in">chmod</span> 755 /etc/keepalived/scripts/check_haproxy.sh<br></code></pre></td></tr></table></figure>
+<h3 id="keepalived-配置"><a class="markdownIt-Anchor" href="#keepalived-配置"></a> keepalived 配置</h3>
+<p>以下以 <code>master01</code> 为例。其他 Master 修改 <code>state</code>、<code>priority</code>、<code>unicast_src_ip</code> 和 <code>unicast_peer</code>。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cat</span> &gt; /etc/keepalived/keepalived.conf &lt;&lt;<span class="hljs-string">&#x27;EOF&#x27;</span><br>global_defs &#123;<br>    router_id K8S_API_HA_MASTER01<br>    script_user root<br>    enable_script_security<br>    vrrp_skip_check_adv_addr<br>    vrrp_garp_interval 3<br>    vrrp_gna_interval 3<br>&#125;<br><br>vrrp_script chk_haproxy &#123;<br>    script <span class="hljs-string">&quot;/etc/keepalived/scripts/check_haproxy.sh&quot;</span><br>    interval 3<br>    weight -10<br>    fall 3<br>    rise 1<br>&#125;<br><br>vrrp_instance VI_K8S_API &#123;<br>    state MASTER<br>    interface ens18<br>    virtual_router_id 101<br>    priority 120<br>    advert_int 1<br><br>    unicast_src_ip 192.168.10.11<br>    unicast_peer &#123;<br>        192.168.10.12<br>        192.168.10.13<br>    &#125;<br><br>    authentication &#123;<br>        auth_type PASS<br>        auth_pass k8sapi<br>    &#125;<br><br>    virtual_ipaddress &#123;<br>        192.168.10.100/24 dev ens18<br>    &#125;<br><br>    track_script &#123;<br>        chk_haproxy<br>    &#125;<br>&#125;<br>EOF<br><br><span class="hljs-built_in">chmod</span> 644 /etc/keepalived/keepalived.conf<br>systemctl <span class="hljs-built_in">enable</span> --now keepalived<br></code></pre></td></tr></table></figure>
+<p>验证 VIP：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">ip addr show ens18 | grep 192.168.10.100<br>nc -vz 192.168.10.100 8443<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="集群初始化"><a class="markdownIt-Anchor" href="#集群初始化"></a> 集群初始化</h2>
+<h3 id="导入镜像"><a class="markdownIt-Anchor" href="#导入镜像"></a> 导入镜像</h3>
+<p>所有 Master：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker load -i /offline/images/k8s-images.tar<br></code></pre></td></tr></table></figure>
+<p>所有 Worker：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker load -i /offline/images/k8s-images.tar<br>docker load -i /offline/images/calico-images.tar<br></code></pre></td></tr></table></figure>
+<h3 id="单-master-初始化"><a class="markdownIt-Anchor" href="#单-master-初始化"></a> 单 Master 初始化</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm init \<br>  --apiserver-advertise-address=192.168.10.11 \<br>  --pod-network-cidr=10.244.0.0/16 \<br>  --service-cidr=10.96.0.0/12 \<br>  --kubernetes-version=v1.30.0 \<br>  --image-repository=registry.aliyuncs.com/google_containers \<br>  --cri-socket=unix:///var/run/cri-dockerd.sock<br></code></pre></td></tr></table></figure>
+<p>配置 kubectl：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">mkdir</span> -p <span class="hljs-variable">$HOME</span>/.kube<br><span class="hljs-built_in">cp</span> -f /etc/kubernetes/admin.conf <span class="hljs-variable">$HOME</span>/.kube/config<br><span class="hljs-built_in">chown</span> $(<span class="hljs-built_in">id</span> -u):$(<span class="hljs-built_in">id</span> -g) <span class="hljs-variable">$HOME</span>/.kube/config<br></code></pre></td></tr></table></figure>
+<h3 id="多-master-初始化第一个-master"><a class="markdownIt-Anchor" href="#多-master-初始化第一个-master"></a> 多 Master 初始化第一个 Master</h3>
+<p>初始化前必须确认 <code>VIP:8443</code> 可访问。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm init \<br>  --apiserver-advertise-address=192.168.10.11 \<br>  --control-plane-endpoint=<span class="hljs-string">&quot;192.168.10.100:8443&quot;</span> \<br>  --upload-certs \<br>  --pod-network-cidr=10.244.0.0/16 \<br>  --service-cidr=10.96.0.0/12 \<br>  --kubernetes-version=v1.30.0 \<br>  --image-repository=registry.aliyuncs.com/google_containers \<br>  --cri-socket=unix:///var/run/cri-dockerd.sock<br></code></pre></td></tr></table></figure>
+<p>记录输出中的两类命令：</p>
+<ul>
+<li><code>kubeadm join ... --control-plane --certificate-key ...</code>：其他 Master 加入。</li>
+<li><code>kubeadm join ...</code>：Worker 加入。</li>
+</ul>
+<h3 id="其他-master-加入"><a class="markdownIt-Anchor" href="#其他-master-加入"></a> 其他 Master 加入</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm <span class="hljs-built_in">join</span> 192.168.10.100:8443 \<br>  --token &lt;TOKEN&gt; \<br>  --discovery-token-ca-cert-hash sha256:&lt;HASH&gt; \<br>  --control-plane \<br>  --certificate-key &lt;CERT_KEY&gt; \<br>  --cri-socket=unix:///var/run/cri-dockerd.sock<br><br><span class="hljs-built_in">mkdir</span> -p <span class="hljs-variable">$HOME</span>/.kube<br><span class="hljs-built_in">cp</span> -f /etc/kubernetes/admin.conf <span class="hljs-variable">$HOME</span>/.kube/config<br><span class="hljs-built_in">chown</span> $(<span class="hljs-built_in">id</span> -u):$(<span class="hljs-built_in">id</span> -g) <span class="hljs-variable">$HOME</span>/.kube/config<br></code></pre></td></tr></table></figure>
+<h3 id="worker-加入"><a class="markdownIt-Anchor" href="#worker-加入"></a> Worker 加入</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm <span class="hljs-built_in">join</span> 192.168.10.100:8443 \<br>  --token &lt;TOKEN&gt; \<br>  --discovery-token-ca-cert-hash sha256:&lt;HASH&gt; \<br>  --cri-socket=unix:///var/run/cri-dockerd.sock<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="网络插件部署"><a class="markdownIt-Anchor" href="#网络插件部署"></a> 网络插件部署</h2>
+<p>示例统一使用 <code>10.244.0.0/16</code> 作为 Pod CIDR，因此 Calico 清单中的地址池也要保持一致。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">grep -n <span class="hljs-string">&#x27;CALICO_IPV4POOL_CIDR&#x27;</span> /offline/cni/calico.yaml<br></code></pre></td></tr></table></figure>
+<p>如清单中不是 <code>10.244.0.0/16</code>，执行：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">sed -i <span class="hljs-string">&#x27;s#192.168.0.0/16#10.244.0.0/16#g&#x27;</span> /offline/cni/calico.yaml<br></code></pre></td></tr></table></figure>
+<p>离线镜像名称也要和本地 Docker 镜像一致。如已经把 <code>docker.io/calico/*</code> 重新打标为 <code>calico/*</code>，再修改清单：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">sed -i <span class="hljs-string">&#x27;s#docker.io/calico/#calico/#g&#x27;</span> /offline/cni/calico.yaml<br></code></pre></td></tr></table></figure>
+<p>部署：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl apply -f /offline/cni/calico.yaml<br>kubectl get pods -n kube-system -w<br></code></pre></td></tr></table></figure>
+<p>检查：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl get nodes -o wide<br>kubectl get pods -n kube-system -o wide<br>kubectl -n kube-system logs -l k8s-app=calico-node --<span class="hljs-built_in">tail</span>=100<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="部署后验证"><a class="markdownIt-Anchor" href="#部署后验证"></a> 部署后验证</h2>
+<h3 id="集群状态"><a class="markdownIt-Anchor" href="#集群状态"></a> 集群状态</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl get nodes -o wide<br>kubectl get pods -A -o wide<br>kubectl cluster-info<br>kubectl get --raw=<span class="hljs-string">&#x27;/readyz?verbose&#x27;</span><br></code></pre></td></tr></table></figure>
+<h3 id="运行测试应用"><a class="markdownIt-Anchor" href="#运行测试应用"></a> 运行测试应用</h3>
+<p>离线环境需提前导入测试镜像，或改成内网 Harbor 中已有的镜像。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl create deployment nginx-test --image=nginx:1.25<br>kubectl expose deployment nginx-test --<span class="hljs-built_in">type</span>=NodePort --port=80<br>kubectl get svc nginx-test<br>kubectl get pod -l app=nginx-test -o wide<br></code></pre></td></tr></table></figure>
+<p>访问：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">curl http://&lt;任意节点IP&gt;:&lt;NodePort&gt;<br></code></pre></td></tr></table></figure>
+<p>清理：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl delete svc nginx-test<br>kubectl delete deployment nginx-test<br></code></pre></td></tr></table></figure>
+<h3 id="控制面-ha-验证"><a class="markdownIt-Anchor" href="#控制面-ha-验证"></a> 控制面 HA 验证</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 查看 VIP 所在节点</span><br>ip addr | grep 192.168.10.100<br><br><span class="hljs-comment"># 停止当前 VIP 节点上的 haproxy 或 keepalived</span><br>systemctl stop haproxy<br><br><span class="hljs-comment"># 在其他 Master 观察 VIP 是否漂移</span><br>ip addr | grep 192.168.10.100<br><br><span class="hljs-comment"># kubectl 仍应可用</span><br>kubectl get nodes<br></code></pre></td></tr></table></figure>
+<p>验证后恢复：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl start haproxy<br>systemctl status keepalived haproxy<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="扩容缩容与日常运维"><a class="markdownIt-Anchor" href="#扩容缩容与日常运维"></a> 扩容缩容与日常运维</h2>
+<h3 id="生成新的加入命令"><a class="markdownIt-Anchor" href="#生成新的加入命令"></a> 生成新的加入命令</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm token create --print-join-command<br></code></pre></td></tr></table></figure>
+<p>如需新增 Master：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm init phase upload-certs --upload-certs<br></code></pre></td></tr></table></figure>
+<p>然后使用带 <code>--control-plane</code> 和 <code>--certificate-key</code> 的 join 命令。</p>
+<h3 id="节点下线"><a class="markdownIt-Anchor" href="#节点下线"></a> 节点下线</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data<br>kubectl delete node &lt;node&gt;<br></code></pre></td></tr></table></figure>
+<p>在被下线节点上清理：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm reset --cri-socket=unix:///var/run/cri-dockerd.sock<br><span class="hljs-built_in">rm</span> -rf /etc/kubernetes /var/lib/kubelet /var/lib/etcd<br></code></pre></td></tr></table></figure>
+<h3 id="设置节点标签"><a class="markdownIt-Anchor" href="#设置节点标签"></a> 设置节点标签</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl label node worker01 node-role.kubernetes.io/worker=<br>kubectl label node worker-gpu01 workload-type=gpu<br>kubectl label node infra01 node-role.kubernetes.io/infra=<br></code></pre></td></tr></table></figure>
+<h3 id="设置污点"><a class="markdownIt-Anchor" href="#设置污点"></a> 设置污点</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl taint node infra01 dedicated=infra:NoSchedule<br>kubectl taint node worker-gpu01 dedicated=gpu:NoSchedule<br></code></pre></td></tr></table></figure>
+<p>删除污点：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl taint node infra01 dedicated=infra:NoSchedule-<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="etcd-备份与恢复"><a class="markdownIt-Anchor" href="#etcd-备份与恢复"></a> etcd 备份与恢复</h2>
+<h3 id="快照备份"><a class="markdownIt-Anchor" href="#快照备份"></a> 快照备份</h3>
+<p>在任一 Master 上执行：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">mkdir</span> -p /backup/etcd<br><br>ETCDCTL_API=3 etcdctl snapshot save /backup/etcd/etcd-$(<span class="hljs-built_in">date</span> +%F-%H%M%S).db \<br>  --endpoints=https://127.0.0.1:2379 \<br>  --cacert=/etc/kubernetes/pki/etcd/ca.crt \<br>  --cert=/etc/kubernetes/pki/etcd/server.crt \<br>  --key=/etc/kubernetes/pki/etcd/server.key<br></code></pre></td></tr></table></figure>
+<p>校验快照：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">ETCDCTL_API=3 etcdctl snapshot status /backup/etcd/&lt;snapshot&gt;.db --write-out=table<br></code></pre></td></tr></table></figure>
+<p>建议：</p>
+<ul>
+<li>至少每天 1 次快照。</li>
+<li>备份文件同步到非 etcd 节点。</li>
+<li>重大变更、升级、证书维护前手动备份。</li>
+</ul>
+<h3 id="单节点恢复思路"><a class="markdownIt-Anchor" href="#单节点恢复思路"></a> 单节点恢复思路</h3>
+<p>恢复前停止 kubelet，避免静态 Pod 自动拉起：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl stop kubelet<br><span class="hljs-built_in">mv</span> /var/lib/etcd /var/lib/etcd.bak.$(<span class="hljs-built_in">date</span> +%F-%H%M%S)<br></code></pre></td></tr></table></figure>
+<p>恢复：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash">ETCDCTL_API=3 etcdctl snapshot restore /backup/etcd/&lt;snapshot&gt;.db \<br>  --data-dir=/var/lib/etcd<br><br><span class="hljs-built_in">chown</span> -R root:root /var/lib/etcd<br>systemctl start kubelet<br></code></pre></td></tr></table></figure>
+<p>多 Master 或外置 etcd 恢复前，先确认当前 etcd 成员状态和恢复目标。不要在未隔离故障成员时直接覆盖数据目录。</p>
+<hr />
+<h2 id="证书与令牌维护"><a class="markdownIt-Anchor" href="#证书与令牌维护"></a> 证书与令牌维护</h2>
+<h3 id="查看证书有效期"><a class="markdownIt-Anchor" href="#查看证书有效期"></a> 查看证书有效期</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm certs check-expiration<br></code></pre></td></tr></table></figure>
+<h3 id="续期证书"><a class="markdownIt-Anchor" href="#续期证书"></a> 续期证书</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm certs renew all<br>systemctl restart kubelet<br></code></pre></td></tr></table></figure>
+<p>如 admin.conf 证书更新后，需要同步 kubeconfig：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cp</span> -f /etc/kubernetes/admin.conf <span class="hljs-variable">$HOME</span>/.kube/config<br></code></pre></td></tr></table></figure>
+<h3 id="重新生成-join-token"><a class="markdownIt-Anchor" href="#重新生成-join-token"></a> 重新生成 join token</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm token create --ttl 24h --print-join-command<br></code></pre></td></tr></table></figure>
+<h3 id="重新上传-control-plane-证书"><a class="markdownIt-Anchor" href="#重新上传-control-plane-证书"></a> 重新上传 control-plane 证书</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm init phase upload-certs --upload-certs<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="升级维护"><a class="markdownIt-Anchor" href="#升级维护"></a> 升级维护</h2>
+<p>离线升级前准备新版 RPM 和镜像，并完成 etcd 快照备份。</p>
+<h3 id="升级控制面"><a class="markdownIt-Anchor" href="#升级控制面"></a> 升级控制面</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash">rpm -Uvh kubeadm-&lt;目标版本&gt;.rpm<br>kubeadm upgrade plan<br>kubeadm upgrade apply v&lt;目标版本&gt;<br><br>rpm -Uvh kubelet-&lt;目标版本&gt;.rpm kubectl-&lt;目标版本&gt;.rpm<br>systemctl daemon-reload<br>systemctl restart kubelet<br></code></pre></td></tr></table></figure>
+<h3 id="升级-worker"><a class="markdownIt-Anchor" href="#升级-worker"></a> 升级 Worker</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl drain &lt;node&gt; --ignore-daemonsets --delete-emptydir-data<br><br>rpm -Uvh kubeadm-&lt;目标版本&gt;.rpm kubelet-&lt;目标版本&gt;.rpm kubectl-&lt;目标版本&gt;.rpm<br>kubeadm upgrade node<br>systemctl daemon-reload<br>systemctl restart kubelet<br><br>kubectl uncordon &lt;node&gt;<br></code></pre></td></tr></table></figure>
+<p>升级原则：</p>
+<ul>
+<li>先升级 Master，再升级 Worker。</li>
+<li>一次只升级一个节点。</li>
+<li>kubelet 小版本不能高于 kube-apiserver。</li>
+<li>升级前确认 CNI、Ingress、监控组件兼容目标版本。</li>
+</ul>
+<hr />
+<h2 id="麒麟-v10-sp3-注意事项"><a class="markdownIt-Anchor" href="#麒麟-v10-sp3-注意事项"></a> 麒麟 V10 SP3 注意事项</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">问题</th>
+<th style="text-align:left">原因</th>
+<th style="text-align:left">处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>br_netfilter</code> 加载失败</td>
+<td style="text-align:left">内核模块缺失或路径不同</td>
+<td style="text-align:left">检查 <code>/lib/modules/$(uname -r)/kernel/net/bridge/</code>，必要时安装补充内核模块包</td>
+</tr>
+<tr>
+<td style="text-align:left">kysec 拦截</td>
+<td style="text-align:left">麒麟安全策略限制进程或文件访问</td>
+<td style="text-align:left">使用 <code>getstatus</code> 检查，按安全要求决定是否 <code>setstatus disable</code></td>
+</tr>
+<tr>
+<td style="text-align:left">NetworkManager 干扰</td>
+<td style="text-align:left">自动改写网络配置</td>
+<td style="text-align:left">生产环境建议固定网络配置，必要时关闭 NetworkManager</td>
+</tr>
+<tr>
+<td style="text-align:left">cgroup 不一致</td>
+<td style="text-align:left">Docker 和 kubelet 驱动不同</td>
+<td style="text-align:left">Docker、cri-dockerd、kubelet 统一使用 <code>systemd</code></td>
+</tr>
+<tr>
+<td style="text-align:left">RPM 依赖冲突</td>
+<td style="text-align:left">系统已有旧包</td>
+<td style="text-align:left">优先补齐依赖，不建议长期依赖 <code>--nodeps</code></td>
+</tr>
+<tr>
+<td style="text-align:left">时间同步异常</td>
+<td style="text-align:left">离线环境无外部 NTP</td>
+<td style="text-align:left">搭建内网 chrony 服务</td>
+</tr>
+<tr>
+<td style="text-align:left">防火墙策略残留</td>
+<td style="text-align:left">firewalld、SELinux、kysec 多层叠加</td>
+<td style="text-align:left">逐层检查，不只看 firewalld</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="常见故障排查"><a class="markdownIt-Anchor" href="#常见故障排查"></a> 常见故障排查</h2>
+<h3 id="kubeadm-init-失败"><a class="markdownIt-Anchor" href="#kubeadm-init-失败"></a> kubeadm init 失败</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubeadm reset --cri-socket=unix:///var/run/cri-dockerd.sock<br><span class="hljs-built_in">rm</span> -rf /etc/kubernetes/manifests/*<br>journalctl -u kubelet -f<br></code></pre></td></tr></table></figure>
+<p>重点检查：</p>
+<ul>
+<li><code>--cri-socket</code> 是否指向 <code>unix:///var/run/cri-dockerd.sock</code>。</li>
+<li>pause 镜像是否存在，镜像名称是否匹配。</li>
+<li>swap 是否关闭。</li>
+<li>Pod CIDR 和宿主机网段是否冲突。</li>
+<li>主机名和 <code>/etc/hosts</code> 是否正确。</li>
+</ul>
+<h3 id="kubelet-启动失败"><a class="markdownIt-Anchor" href="#kubelet-启动失败"></a> kubelet 启动失败</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl status kubelet<br>journalctl -u kubelet -n 200 --no-pager<br></code></pre></td></tr></table></figure>
+<p>常见原因：</p>
+<ul>
+<li>Docker 未启动。</li>
+<li>cri-dockerd 未启动。</li>
+<li>cgroup 驱动不一致。</li>
+<li>kubeadm 初始化未完成前 kubelet 反复重启，这是正常现象。</li>
+</ul>
+<h3 id="节点-notready"><a class="markdownIt-Anchor" href="#节点-notready"></a> 节点 NotReady</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl describe node &lt;node&gt;<br>kubectl get pods -n kube-system -o wide<br>kubectl -n kube-system logs -l k8s-app=calico-node --<span class="hljs-built_in">tail</span>=100<br></code></pre></td></tr></table></figure>
+<p>常见原因：</p>
+<ul>
+<li>CNI 未安装或 Calico Pod 异常。</li>
+<li>Calico 地址池与 kubeadm Pod CIDR 不一致。</li>
+<li>节点间网络或 BGP 被防火墙阻断。</li>
+<li>时间不同步导致证书校验异常。</li>
+</ul>
+<h3 id="coredns-pending-或-crashloopbackoff"><a class="markdownIt-Anchor" href="#coredns-pending-或-crashloopbackoff"></a> CoreDNS Pending 或 CrashLoopBackOff</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl -n kube-system describe pod -l k8s-app=kube-dns<br>kubectl -n kube-system logs -l k8s-app=kube-dns --<span class="hljs-built_in">tail</span>=100<br></code></pre></td></tr></table></figure>
+<p>排查方向：</p>
+<ul>
+<li>CNI 是否 Ready。</li>
+<li>CoreDNS 镜像是否导入。</li>
+<li>Service CIDR 是否和宿主机网段冲突。</li>
+</ul>
+<h3 id="worker-无法-join"><a class="markdownIt-Anchor" href="#worker-无法-join"></a> Worker 无法 join</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">nc -vz 192.168.10.100 8443<br>kubeadm token list<br>openssl x509 -pubkey -<span class="hljs-keyword">in</span> /etc/kubernetes/pki/ca.crt | openssl rsa -pubin -outform der 2&gt;/dev/null | openssl dgst -sha256 -hex<br></code></pre></td></tr></table></figure>
+<p>常见原因：</p>
+<ul>
+<li>token 过期。</li>
+<li>CA hash 错误。</li>
+<li>VIP 或 haproxy 不通。</li>
+<li>节点时间偏差过大。</li>
+<li>cri-dockerd socket 不存在。</li>
+</ul>
+<h3 id="pod-无法访问外网或跨节点不通"><a class="markdownIt-Anchor" href="#pod-无法访问外网或跨节点不通"></a> Pod 无法访问外网或跨节点不通</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">kubectl get ippool -o yaml<br>kubectl -n kube-system get ds calico-node<br>iptables -L -n<br>sysctl net.ipv4.ip_forward<br></code></pre></td></tr></table></figure>
+<p>排查方向：</p>
+<ul>
+<li><code>net.ipv4.ip_forward</code> 是否为 <code>1</code>。</li>
+<li>Calico IPPool 是否和 <code>--pod-network-cidr</code> 一致。</li>
+<li>宿主机路由、交换机 ACL、防火墙是否阻断。</li>
+<li>多网卡节点是否需要指定 Calico 网卡自动发现规则。</li>
+</ul>
+<hr />
+<h2 id="关键注意事项"><a class="markdownIt-Anchor" href="#关键注意事项"></a> 关键注意事项</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">要求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">时间同步</td>
+<td style="text-align:left">所有节点必须同步，证书校验对时间敏感</td>
+</tr>
+<tr>
+<td style="text-align:left">machine-id</td>
+<td style="text-align:left">克隆虚拟机必须重置</td>
+</tr>
+<tr>
+<td style="text-align:left">MAC 地址</td>
+<td style="text-align:left">所有节点必须唯一</td>
+</tr>
+<tr>
+<td style="text-align:left">swap</td>
+<td style="text-align:left">kubelet 默认不接受启用 swap 的节点</td>
+</tr>
+<tr>
+<td style="text-align:left">版本一致</td>
+<td style="text-align:left">kubelet、kubeadm、kubectl 建议保持同一小版本</td>
+</tr>
+<tr>
+<td style="text-align:left">cgroup 驱动</td>
+<td style="text-align:left">Docker 和 kubelet 统一使用 <code>systemd</code></td>
+</tr>
+<tr>
+<td style="text-align:left">CRI socket</td>
+<td style="text-align:left">kubeadm 命令必须指定 cri-dockerd socket</td>
+</tr>
+<tr>
+<td style="text-align:left">Pod CIDR</td>
+<td style="text-align:left">必须与 CNI 地址池一致，且不与宿主机网段冲突</td>
+</tr>
+<tr>
+<td style="text-align:left">Service CIDR</td>
+<td style="text-align:left">不能与 Pod CIDR 和宿主机网段冲突</td>
+</tr>
+<tr>
+<td style="text-align:left">etcd 备份</td>
+<td style="text-align:left">初始化后、升级前、证书维护前必须备份</td>
+</tr>
+<tr>
+<td style="text-align:left">Master 污点</td>
+<td style="text-align:left">生产环境默认保留，小规模混合调度时才移除</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="推荐执行顺序"><a class="markdownIt-Anchor" href="#推荐执行顺序"></a> 推荐执行顺序</h2>
+<ol>
+<li>完成节点 IP、主机名、VIP、Pod CIDR、Service CIDR 规划。</li>
+<li>准备离线 RPM、镜像和 YAML 清单。</li>
+<li>所有节点执行系统初始化。</li>
+<li>所有节点配置 Docker 和 cri-dockerd。</li>
+<li>所有节点安装 kubelet、kubeadm、kubectl。</li>
+<li>多 Master 场景先配置 keepalived + haproxy。</li>
+<li>第一个 Master 执行 <code>kubeadm init</code>。</li>
+<li>部署 Calico，并确认节点 Ready。</li>
+<li>其他 Master 和 Worker 执行 <code>kubeadm join</code>。</li>
+<li>执行应用、网络、HA、备份验证。</li>
+</ol>
+<p><em>文档版本：2.0 · 适用环境：Kylin V10 SP3 / 离线 / Docker + cri-dockerd / Kubernetes v1.30.x</em></p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/" class="category-chain-item">中间件与运维</a>
+  
+  
+    <span>></span>
+    
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/Kubernetes/" class="category-chain-item">Kubernetes</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/waterbottle/tags/%E9%9B%86%E7%BE%A4%E9%83%A8%E7%BD%B2/" class="print-no-link">#集群部署</a>
+      
+        <a href="/waterbottle/tags/Kubernetes/" class="print-no-link">#Kubernetes</a>
+      
+        <a href="/waterbottle/tags/K8s/" class="print-no-link">#K8s</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>K8s集群部署规划与操作指南</div>
+      <div>https://likemikusama.github.io/waterbottle/posts/e270/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>瓶子</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月2日</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>更新于</div>
+          <div>2026年11月29日</div>
+        </div>
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/8fc0/" title="PGSQL使用etcd和Patroni搭建高可用集群的配置过程">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">PGSQL使用etcd和Patroni搭建高可用集群的配置过程</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/e71/" title="Docker磁盘管理与清理">
+                        <span class="hidden-mobile">Docker磁盘管理与清理</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+  
+  
+
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+    <div class="statistics">
+  
+  
+
+  
+    
+      <span id="busuanzi_container_site_pv" style="display: none">
+        总访问量 
+        <span id="busuanzi_value_site_pv"></span>
+         次
+      </span>
+    
+    
+      <span id="busuanzi_container_site_uv" style="display: none">
+        总访客数 
+        <span id="busuanzi_value_site_uv"></span>
+         人
+      </span>
+    
+    
+
+  
+
+</div>
+
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/waterbottle/js/events.js" ></script>
+<script  src="/waterbottle/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/waterbottle/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed);
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<span class="toc-toggle toc-toggle-expanded" aria-hidden="true">›</span>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+    expandAllToc();
+    bindTocToggle();
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/waterbottle/js/local-search.js" ></script>
+
+  <script defer src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/waterbottle/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

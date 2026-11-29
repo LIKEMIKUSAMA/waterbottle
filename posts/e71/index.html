@@ -1,0 +1,1133 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/waterbottle/img/fluid.png">
+  <link rel="icon" href="/waterbottle/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="瓶子">
+  <meta name="keywords" content="成长，记录，技术，分享">
+  
+    <meta name="description" content="Docker 磁盘占用管理、空间排查与清理方案。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Docker磁盘管理与清理">
+<meta property="og:url" content="https://likemikusama.github.io/waterbottle/posts/e71/">
+<meta property="og:site_name" content="一个水瓶的灌装之路">
+<meta property="og:description" content="Docker 磁盘占用管理、空间排查与清理方案。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-07-28T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-29T03:26:10.786Z">
+<meta property="article:author" content="水瓶">
+<meta property="article:tag" content="Docker">
+<meta property="article:tag" content="磁盘清理">
+<meta property="article:tag" content="运维">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+    <meta name="referrer" content="no-referrer-when-downgrade">
+  
+  
+  <title>Docker磁盘管理与清理 - 一个水瓶的灌装之路</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/KaTeX/0.16.2/katex.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/waterbottle/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/waterbottle/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/waterbottle/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"likemikusama.github.io","root":"/waterbottle/","version":"1.9.9","typing":{"enable":true,"typeSpeed":30,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/site/newloading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/waterbottle/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/waterbottle/js/utils.js" ></script>
+  <script  src="/waterbottle/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/waterbottle/">
+      <strong>一个水瓶的灌装之路</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>主页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/topics/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>技术专题</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/docs/" target="_self">
+                <i class="iconfont icon-book-fill"></i>
+                <span>文档中心</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>时间归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/waterbottle/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none">
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-home-fill"></i>
+                  <span>主页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/topics/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-category-fill"></i>
+                  <span>技术专题</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/docs/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-book-fill"></i>
+                  <span>文档中心</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/archives/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-archive-fill"></i>
+                  <span>时间归档</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-tags-fill"></i>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/waterbottle/about/" target="_self">
+                <div class="mobile-grid-item">
+                  <i class="iconfont icon-user-fill"></i>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-search"></i>
+                <span>搜索</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="Color Toggle">
+              <div class="mobile-grid-item">
+                <i class="iconfont icon-dark" id="mobile-color-toggle-icon"></i>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/waterbottle/img/site/home_banner.jpg') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Docker磁盘管理与清理"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-author" aria-hidden="true"></i>
+        瓶子
+      </span>
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-07-29 00:00" pubdate>
+          2026年7月29日 凌晨
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          5.5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          55 分钟
+        
+      </span>
+    
+
+    
+    
+      
+        <span id="busuanzi_container_page_pv" style="display: none">
+          <i class="iconfont icon-eye" aria-hidden="true"></i>
+          <span id="busuanzi_value_page_pv"></span> 次
+        </span>
+        
+
+      
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Docker磁盘管理与清理</h1>
+            
+              <p id="updated-time" class="note note-info" style="">
+                
+                  
+                    本文最后更新于 2026年11月29日 上午
+                  
+                
+              </p>
+            
+            
+              <div class="markdown-body">
+                
+                <p>Docker 磁盘占用管理、空间排查与清理方案。</p>
+<span id="more"></span>
+<h2 id="一-查看整体磁盘占用"><a class="markdownIt-Anchor" href="#一-查看整体磁盘占用"></a> 一、查看整体磁盘占用</h2>
+<h3 id="docker-system-df"><a class="markdownIt-Anchor" href="#docker-system-df"></a> docker system df</h3>
+<p>查看 Docker 整体磁盘消耗，分为四类：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker system <span class="hljs-built_in">df</span><br></code></pre></td></tr></table></figure>
+<p>输出示例：</p>
+<figure class="highlight apache"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs apache"><span class="hljs-attribute">TYPE</span>            TOTAL     ACTIVE    SIZE      RECLAIMABLE<br><span class="hljs-attribute">Images</span>          <span class="hljs-number">12</span>        <span class="hljs-number">5</span>         <span class="hljs-number">8</span>.<span class="hljs-number">5</span>GB     <span class="hljs-number">3</span>.<span class="hljs-number">2</span>GB (<span class="hljs-number">37</span>%)<br><span class="hljs-attribute">Containers</span>      <span class="hljs-number">20</span>        <span class="hljs-number">3</span>         <span class="hljs-number">1</span>.<span class="hljs-number">2</span>GB     <span class="hljs-number">800</span>MB (<span class="hljs-number">66</span>%)<br><span class="hljs-attribute">Local</span> Volumes   <span class="hljs-number">8</span>         <span class="hljs-number">4</span>         <span class="hljs-number">2</span>.<span class="hljs-number">1</span>GB     <span class="hljs-number">500</span>MB (<span class="hljs-number">23</span>%)<br><span class="hljs-attribute">Build</span> Cache     <span class="hljs-number">50</span>        <span class="hljs-number">0</span>         <span class="hljs-number">4</span>.<span class="hljs-number">0</span>GB     <span class="hljs-number">4</span>.<span class="hljs-number">0</span>GB (<span class="hljs-number">100</span>%)<br></code></pre></td></tr></table></figure>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>含义</th>
+<th>可回收空间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Images</strong></td>
+<td>镜像占用（含未被容器使用的悬空镜像）</td>
+<td>未被任何容器引用的镜像</td>
+</tr>
+<tr>
+<td><strong>Containers</strong></td>
+<td>容器可写层占用</td>
+<td>已停止的容器</td>
+</tr>
+<tr>
+<td><strong>Local Volumes</strong></td>
+<td>本地数据卷占用</td>
+<td>未被任何容器挂载的卷</td>
+</tr>
+<tr>
+<td><strong>Build Cache</strong></td>
+<td>构建缓存（BuildKit 历史层）</td>
+<td>几乎全部可回收</td>
+</tr>
+</tbody>
+</table>
+<h3 id="详细信息verbose"><a class="markdownIt-Anchor" href="#详细信息verbose"></a> 详细信息（Verbose）</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker system <span class="hljs-built_in">df</span> -v<br></code></pre></td></tr></table></figure>
+<p>列出每个镜像/容器/卷/缓存的具体大小和可回收量，适合定位&quot;元凶&quot;。</p>
+<hr />
+<h2 id="二-定位占用空间的具体对象"><a class="markdownIt-Anchor" href="#二-定位占用空间的具体对象"></a> 二、定位占用空间的具体对象</h2>
+<h3 id="1-查找大镜像"><a class="markdownIt-Anchor" href="#1-查找大镜像"></a> 1. 查找大镜像</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 按大小降序列出所有镜像</span><br>docker images --format <span class="hljs-string">&quot;table &#123;&#123;.Size&#125;&#125;\t&#123;&#123;.Repository&#125;&#125;:&#123;&#123;.Tag&#125;&#125;\t&#123;&#123;.ID&#125;&#125;&quot;</span> | <span class="hljs-built_in">sort</span> -hr | <span class="hljs-built_in">head</span> -20<br><br><span class="hljs-comment"># 或使用 docker system df -v 查看镜像明细</span><br>docker system <span class="hljs-built_in">df</span> -v | grep -A 100 <span class="hljs-string">&quot;Images&quot;</span><br></code></pre></td></tr></table></figure>
+<h3 id="2-查找占用空间大的容器"><a class="markdownIt-Anchor" href="#2-查找占用空间大的容器"></a> 2. 查找占用空间大的容器</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 查看所有容器及其可写层大小（含运行中和已停止的）</span><br>docker ps -a --size --format <span class="hljs-string">&quot;table &#123;&#123;.Names&#125;&#125;\t&#123;&#123;.Image&#125;&#125;\t&#123;&#123;.Size&#125;&#125;\t&#123;&#123;.Status&#125;&#125;&quot;</span><br><br><span class="hljs-comment"># 按大小排序（需要结合 docker inspect）</span><br>docker ps -a -q | xargs docker inspect --format <span class="hljs-string">&#x27;&#123;&#123;.Name&#125;&#125; | Size: &#123;&#123;with .SizeRootFs&#125;&#125;&#123;&#123;.&#125;&#125;&#123;&#123;else&#125;&#125;N/A&#123;&#123;end&#125;&#125;&#x27;</span> | <span class="hljs-built_in">sort</span> -t<span class="hljs-string">&#x27;|&#x27;</span> -k2 -hr<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>💡 容器的磁盘占用 = 镜像只读层 + 容器可写层（容器内写入的日志、临时文件等）。<code>--size</code> 参数显示的是可写层增量。</p>
+</blockquote>
+<h3 id="3-查找悬空镜像dangling-images"><a class="markdownIt-Anchor" href="#3-查找悬空镜像dangling-images"></a> 3. 查找悬空镜像（dangling images）</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 悬空镜像：没有 tag 的 &lt;none&gt;:&lt;none&gt; 镜像，通常是构建失败的中间层</span><br>docker images -f <span class="hljs-string">&quot;dangling=true&quot;</span><br><br><span class="hljs-comment"># 悬空镜像占用的总空间</span><br>docker images -f <span class="hljs-string">&quot;dangling=true&quot;</span> --format <span class="hljs-string">&quot;&#123;&#123;.Size&#125;&#125;&quot;</span> | <span class="hljs-built_in">head</span><br></code></pre></td></tr></table></figure>
+<h3 id="4-查找未使用的数据卷"><a class="markdownIt-Anchor" href="#4-查找未使用的数据卷"></a> 4. 查找未使用的数据卷</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 列出所有未被容器挂载的卷（孤儿卷）</span><br>docker volume <span class="hljs-built_in">ls</span> -f <span class="hljs-string">&quot;dangling=true&quot;</span><br><br><span class="hljs-comment"># 查看所有卷及其大小（需要 du）</span><br>docker volume <span class="hljs-built_in">ls</span> -q | <span class="hljs-keyword">while</span> <span class="hljs-built_in">read</span> vol; <span class="hljs-keyword">do</span><br>  size=$(<span class="hljs-built_in">du</span> -sh <span class="hljs-string">&quot;/var/lib/docker/volumes/<span class="hljs-variable">$vol</span>/_data&quot;</span> 2&gt;/dev/null | <span class="hljs-built_in">cut</span> -f1)<br>  <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;<span class="hljs-variable">$vol</span> : <span class="hljs-variable">$size</span>&quot;</span><br><span class="hljs-keyword">done</span><br></code></pre></td></tr></table></figure>
+<h3 id="5-查看-build-cache-详情"><a class="markdownIt-Anchor" href="#5-查看-build-cache-详情"></a> 5. 查看 Build Cache 详情</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 列出所有构建缓存记录</span><br>docker builder <span class="hljs-built_in">du</span> --verbose<br><br><span class="hljs-comment"># 或</span><br>docker buildx <span class="hljs-built_in">du</span> --verbose<br></code></pre></td></tr></table></figure>
+<h3 id="6-直接查看-docker-数据目录"><a class="markdownIt-Anchor" href="#6-直接查看-docker-数据目录"></a> 6. 直接查看 Docker 数据目录</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># Docker 默认存储路径</span><br><span class="hljs-built_in">du</span> -sh /var/lib/docker/<br><br><span class="hljs-comment"># 各子目录占用</span><br><span class="hljs-built_in">du</span> -sh /var/lib/docker/*<br><br><span class="hljs-comment"># 定位最大的子目录</span><br><span class="hljs-built_in">du</span> -sh /var/lib/docker/* | <span class="hljs-built_in">sort</span> -hr | <span class="hljs-built_in">head</span> -10<br></code></pre></td></tr></table></figure>
+<p>常见子目录说明：</p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/var/lib/docker/overlay2/</code></td>
+<td>镜像和容器的联合文件系统层</td>
+</tr>
+<tr>
+<td><code>/var/lib/docker/volumes/</code></td>
+<td>本地数据卷数据</td>
+</tr>
+<tr>
+<td><code>/var/lib/docker/image/</code></td>
+<td>镜像元数据</td>
+</tr>
+<tr>
+<td><code>/var/lib/docker/containers/</code></td>
+<td>容器元数据和日志</td>
+</tr>
+<tr>
+<td><code>/var/lib/docker/buildkit/</code></td>
+<td>BuildKit 构建缓存</td>
+</tr>
+<tr>
+<td><code>/var/lib/docker/tmp/</code></td>
+<td>临时文件</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-容器日志占用排查"><a class="markdownIt-Anchor" href="#7-容器日志占用排查"></a> 7. 容器日志占用排查</h3>
+<p>容器日志是常见的&quot;隐形杀手&quot;：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 查看每个容器的日志文件大小</span><br>docker ps -a -q | <span class="hljs-keyword">while</span> <span class="hljs-built_in">read</span> cid; <span class="hljs-keyword">do</span><br>  name=$(docker inspect --format <span class="hljs-string">&#x27;&#123;&#123;.Name&#125;&#125;&#x27;</span> <span class="hljs-variable">$cid</span> | sed <span class="hljs-string">&#x27;s/\///&#x27;</span>)<br>  <span class="hljs-built_in">log</span>=$(docker inspect --format <span class="hljs-string">&#x27;&#123;&#123;.LogPath&#125;&#125;&#x27;</span> <span class="hljs-variable">$cid</span>)<br>  <span class="hljs-keyword">if</span> [ -f <span class="hljs-string">&quot;<span class="hljs-variable">$log</span>&quot;</span> ]; <span class="hljs-keyword">then</span><br>    size=$(<span class="hljs-built_in">du</span> -sh <span class="hljs-string">&quot;<span class="hljs-variable">$log</span>&quot;</span> 2&gt;/dev/null | <span class="hljs-built_in">cut</span> -f1)<br>    <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;<span class="hljs-variable">$name</span> : <span class="hljs-variable">$size</span>&quot;</span><br>  <span class="hljs-keyword">fi</span><br><span class="hljs-keyword">done</span> | <span class="hljs-built_in">sort</span> -t<span class="hljs-string">&#x27;:&#x27;</span> -k2 -hr<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="三-清理方案与方法"><a class="markdownIt-Anchor" href="#三-清理方案与方法"></a> 三、清理方案与方法</h2>
+<h3 id="1-安全清理推荐优先使用"><a class="markdownIt-Anchor" href="#1-安全清理推荐优先使用"></a> 1. 安全清理（推荐优先使用）</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 清理所有未被使用的资源（悬空镜像、停止的容器、孤儿卷、构建缓存）</span><br><span class="hljs-comment"># ⚠️ 不会删除正在被容器使用的资源</span><br>docker system prune<br><br><span class="hljs-comment"># 同时清理未被任何容器使用的镜像（不只是悬空镜像）</span><br>docker system prune -a<br><br><span class="hljs-comment"># 同时清理未被使用的数据卷</span><br>docker system prune -a --volumes<br></code></pre></td></tr></table></figure>
+<h3 id="2-分类清理"><a class="markdownIt-Anchor" href="#2-分类清理"></a> 2. 分类清理</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 仅清理已停止的容器</span><br>docker container prune<br><br><span class="hljs-comment"># 仅清理悬空镜像（&lt;none&gt;:&lt;none&gt;）</span><br>docker image prune<br><br><span class="hljs-comment"># 清理所有未被容器使用的镜像</span><br>docker image prune -a<br><br><span class="hljs-comment"># 仅清理未被挂载的数据卷</span><br>docker volume prune<br><br><span class="hljs-comment"># 清理构建缓存</span><br>docker builder prune<br><br><span class="hljs-comment"># 清理构建缓存（包括正在使用的缓存）</span><br>docker builder prune -a<br></code></pre></td></tr></table></figure>
+<h3 id="3-精准清理特定对象"><a class="markdownIt-Anchor" href="#3-精准清理特定对象"></a> 3. 精准清理特定对象</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 删除特定镜像</span><br>docker rmi &lt;镜像ID或名称&gt;<br><br><span class="hljs-comment"># 删除特定容器</span><br>docker <span class="hljs-built_in">rm</span> &lt;容器ID或名称&gt;<br><br><span class="hljs-comment"># 删除特定数据卷</span><br>docker volume <span class="hljs-built_in">rm</span> &lt;卷名&gt;<br><br><span class="hljs-comment"># 批量删除悬空镜像</span><br>docker images -f <span class="hljs-string">&quot;dangling=true&quot;</span> -q | xargs docker rmi<br><br><span class="hljs-comment"># 删除所有未被使用的镜像（不确认提示）</span><br>docker image prune -a -f<br></code></pre></td></tr></table></figure>
+<h3 id="4-清理容器日志"><a class="markdownIt-Anchor" href="#4-清理容器日志"></a> 4. 清理容器日志</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 方式一：清空特定容器的日志文件（容器需停止或配合 truncate）</span><br><span class="hljs-built_in">truncate</span> -s 0 /var/lib/docker/containers/&lt;容器ID&gt;/&lt;容器ID&gt;-json.log<br><br><span class="hljs-comment"># 方式二：使用 docker logs --tail 配合日志轮转（推荐配置日志驱动，见下文）</span><br></code></pre></td></tr></table></figure>
+<h3 id="5-一键深度清理️-高危"><a class="markdownIt-Anchor" href="#5-一键深度清理️-高危"></a> 5. 一键深度清理（⚠️ 高危）</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 停止所有运行中的容器</span><br>docker stop $(docker ps -q)<br><br><span class="hljs-comment"># 删除所有容器</span><br>docker <span class="hljs-built_in">rm</span> $(docker ps -a -q)<br><br><span class="hljs-comment"># 删除所有镜像</span><br>docker rmi $(docker images -q)<br><br><span class="hljs-comment"># 删除所有数据卷</span><br>docker volume <span class="hljs-built_in">rm</span> $(docker volume <span class="hljs-built_in">ls</span> -q)<br><br><span class="hljs-comment"># 清理所有未使用的资源</span><br>docker system prune -a --volumes -f<br><br><span class="hljs-comment"># 清理构建缓存</span><br>docker builder prune -a -f<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>⚠️ <strong>高危警告</strong>：以上操作会删除所有容器和镜像，仅在确认不需要保留任何 Docker 资源时使用。生产环境务必谨慎！</p>
+</blockquote>
+<hr />
+<h2 id="四-预防磁盘占用的最佳实践"><a class="markdownIt-Anchor" href="#四-预防磁盘占用的最佳实践"></a> 四、预防磁盘占用的最佳实践</h2>
+<h3 id="1-限制容器日志大小"><a class="markdownIt-Anchor" href="#1-限制容器日志大小"></a> 1. 限制容器日志大小</h3>
+<p>在 <code>/etc/docker/daemon.json</code> 中全局配置：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;log-driver&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;json-file&quot;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;log-opts&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;max-size&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;10m&quot;</span><span class="hljs-punctuation">,</span><br>    <span class="hljs-attr">&quot;max-file&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;3&quot;</span><br>  <span class="hljs-punctuation">&#125;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+<p>或在单个容器运行时指定：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker run -d \<br>  --log-opt max-size=10m \<br>  --log-opt max-file=3 \<br>  --name myapp \<br>  myimage:latest<br></code></pre></td></tr></table></figure>
+<p>修改 daemon.json 后重启 Docker：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl daemon-reload<br>systemctl restart docker<br></code></pre></td></tr></table></figure>
+<h3 id="2-构建时使用多阶段构建"><a class="markdownIt-Anchor" href="#2-构建时使用多阶段构建"></a> 2. 构建时使用多阶段构建</h3>
+<p>减少镜像中的构建产物残留：</p>
+<figure class="highlight dockerfile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs dockerfile"><span class="hljs-comment"># syntax=docker/dockerfile:1</span><br><span class="hljs-keyword">FROM</span> golang:<span class="hljs-number">1.21</span> AS builder<br><span class="hljs-keyword">WORKDIR</span><span class="language-bash"> /app</span><br><span class="hljs-keyword">COPY</span><span class="language-bash"> . .</span><br><span class="hljs-keyword">RUN</span><span class="language-bash"> go build -o myapp</span><br><br><span class="hljs-keyword">FROM</span> alpine:<span class="hljs-number">3.18</span><br><span class="hljs-keyword">COPY</span><span class="language-bash"> --from=builder /app/myapp /usr/local/bin/myapp</span><br><span class="hljs-keyword">CMD</span><span class="language-bash"> [<span class="hljs-string">&quot;myapp&quot;</span>]</span><br></code></pre></td></tr></table></figure>
+<h3 id="3-定期清理构建缓存"><a class="markdownIt-Anchor" href="#3-定期清理构建缓存"></a> 3. 定期清理构建缓存</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 定期清理（可加入 crontab）</span><br>docker builder prune -f<br><br><span class="hljs-comment"># 每周日凌晨 2 点自动清理</span><br><span class="hljs-comment"># crontab -e</span><br><span class="hljs-comment"># 0 2 * * 0 docker builder prune -f &gt;&gt; /var/log/docker-cleanup.log 2&gt;&amp;1</span><br></code></pre></td></tr></table></figure>
+<h3 id="4-使用-dockerignore"><a class="markdownIt-Anchor" href="#4-使用-dockerignore"></a> 4. 使用 .dockerignore</h3>
+<p>避免将不必要的文件（node_modules、.git 等）发送到构建上下文，减少构建缓存膨胀。</p>
+<h3 id="5-监控磁盘使用"><a class="markdownIt-Anchor" href="#5-监控磁盘使用"></a> 5. 监控磁盘使用</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 定时检查 Docker 磁盘占用（可加入 crontab）</span><br>docker system <span class="hljs-built_in">df</span> | mail -s <span class="hljs-string">&quot;Docker Disk Report&quot;</span> admin@example.com<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="五-常见问题排查"><a class="markdownIt-Anchor" href="#五-常见问题排查"></a> 五、常见问题排查</h2>
+<h3 id="q-docker-system-df-显示可回收空间很大但-prune-后没变化"><a class="markdownIt-Anchor" href="#q-docker-system-df-显示可回收空间很大但-prune-后没变化"></a> Q: docker system df 显示可回收空间很大，但 prune 后没变化？</h3>
+<p>可能原因：</p>
+<ul>
+<li>镜像被停止的容器引用 → 先删除停止的容器</li>
+<li>数据卷被已停止的容器挂载 → 使用 <code>prune --volumes</code></li>
+<li>Build Cache 被标记为 “in use” → 使用 <code>docker builder prune -a</code></li>
+</ul>
+<h3 id="q-varlibdockeroverlay2-占用特别大"><a class="markdownIt-Anchor" href="#q-varlibdockeroverlay2-占用特别大"></a> Q: /var/lib/docker/overlay2 占用特别大？</h3>
+<p>overlay2 存储了所有镜像层和容器可写层。排查步骤：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 1. 查看哪些层占用最大</span><br><span class="hljs-built_in">du</span> -sh /var/lib/docker/overlay2/* | <span class="hljs-built_in">sort</span> -hr | <span class="hljs-built_in">head</span> -20<br><br><span class="hljs-comment"># 2. 确认是否有容器引用这些层</span><br>docker ps -a --no-trunc<br><br><span class="hljs-comment"># 3. 清理悬空层和未引用镜像</span><br>docker system prune -a<br></code></pre></td></tr></table></figure>
+<h3 id="q-容器日志导致磁盘爆满"><a class="markdownIt-Anchor" href="#q-容器日志导致磁盘爆满"></a> Q: 容器日志导致磁盘爆满？</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 找到最大的日志文件</span><br>find /var/lib/docker/containers/ -name <span class="hljs-string">&quot;*.log&quot;</span> -<span class="hljs-built_in">exec</span> <span class="hljs-built_in">du</span> -sh &#123;&#125; \; | <span class="hljs-built_in">sort</span> -hr | <span class="hljs-built_in">head</span> -10<br><br><span class="hljs-comment"># 临时清空（不停止容器）</span><br><span class="hljs-built_in">truncate</span> -s 0 /var/lib/docker/containers/&lt;容器ID&gt;/&lt;容器ID&gt;-json.log<br><br><span class="hljs-comment"># 永久方案：配置日志轮转（见&quot;限制容器日志大小&quot;章节）</span><br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="六-常用清理命令速查表"><a class="markdownIt-Anchor" href="#六-常用清理命令速查表"></a> 六、常用清理命令速查表</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>命令</th>
+<th>安全等级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>快速清理无用资源</td>
+<td><code>docker system prune</code></td>
+<td>✅ 安全</td>
+</tr>
+<tr>
+<td>深度清理（含未使用镜像）</td>
+<td><code>docker system prune -a</code></td>
+<td>⚠️ 注意</td>
+</tr>
+<tr>
+<td>清理构建缓存</td>
+<td><code>docker builder prune</code></td>
+<td>✅ 安全</td>
+</tr>
+<tr>
+<td>清理所有构建缓存</td>
+<td><code>docker builder prune -a</code></td>
+<td>⚠️ 注意</td>
+</tr>
+<tr>
+<td>清理悬空镜像</td>
+<td><code>docker image prune</code></td>
+<td>✅ 安全</td>
+</tr>
+<tr>
+<td>清理孤儿卷</td>
+<td><code>docker volume prune</code></td>
+<td>⚠️ 注意</td>
+</tr>
+<tr>
+<td>清理已停止容器</td>
+<td><code>docker container prune</code></td>
+<td>✅ 安全</td>
+</tr>
+<tr>
+<td>一键全部清理</td>
+<td><code>docker system prune -a --volumes</code></td>
+<td>🔴 高危</td>
+</tr>
+<tr>
+<td>查看磁盘占用</td>
+<td><code>docker system df -v</code></td>
+<td>ℹ️ 只读</td>
+</tr>
+<tr>
+<td>查看构建缓存</td>
+<td><code>docker builder du --verbose</code></td>
+<td>ℹ️ 只读</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="参考链接"><a class="markdownIt-Anchor" href="#参考链接"></a> 参考链接</h2>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://docs.docker.com/config/pruning/">Docker system prune 官方文档</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.docker.com/storage/storagedriver/">Docker 存储驱动官方文档</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.docker.com/build/cache/">BuildKit 缓存管理</a></li>
+</ul>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/" class="category-chain-item">中间件与运维</a>
+  
+  
+    <span>></span>
+    
+  <a href="/waterbottle/categories/%E4%B8%AD%E9%97%B4%E4%BB%B6%E4%B8%8E%E8%BF%90%E7%BB%B4/Docker/" class="category-chain-item">Docker</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/waterbottle/tags/Docker/" class="print-no-link">#Docker</a>
+      
+        <a href="/waterbottle/tags/%E7%A3%81%E7%9B%98%E6%B8%85%E7%90%86/" class="print-no-link">#磁盘清理</a>
+      
+        <a href="/waterbottle/tags/%E8%BF%90%E7%BB%B4/" class="print-no-link">#运维</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Docker磁盘管理与清理</div>
+      <div>https://likemikusama.github.io/waterbottle/posts/e71/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>瓶子</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年7月29日</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>更新于</div>
+          <div>2026年11月29日</div>
+        </div>
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/e270/" title="K8s集群部署规划与操作指南">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">K8s集群部署规划与操作指南</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/waterbottle/posts/425b/" title="Seabox数据库常用配置命令">
+                        <span class="hidden-mobile">Seabox数据库常用配置命令</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+  
+  
+
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+    <div class="statistics">
+  
+  
+
+  
+    
+      <span id="busuanzi_container_site_pv" style="display: none">
+        总访问量 
+        <span id="busuanzi_value_site_pv"></span>
+         次
+      </span>
+    
+    
+      <span id="busuanzi_container_site_uv" style="display: none">
+        总访客数 
+        <span id="busuanzi_value_site_uv"></span>
+         人
+      </span>
+    
+    
+
+  
+
+</div>
+
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/waterbottle/js/events.js" ></script>
+<script  src="/waterbottle/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/waterbottle/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed);
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<span class="toc-toggle toc-toggle-expanded" aria-hidden="true">›</span>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+    expandAllToc();
+    bindTocToggle();
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/waterbottle/js/local-search.js" ></script>
+
+  <script defer src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/waterbottle/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
