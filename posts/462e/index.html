@@ -27,7 +27,7 @@
 <meta property="og:description" content="防火墙相关的内容和配置大全，汇集iptables，ufw, nftables, firewalld等主流防火墙命令">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-04-08T01:54:56.000Z">
-<meta property="article:modified_time" content="2026-07-03T09:43:50.472Z">
+<meta property="article:modified_time" content="2026-12-18T06:31:22.310Z">
 <meta property="article:author" content="水瓶">
 <meta property="article:tag" content="iptables">
 <meta property="article:tag" content="ufw">
@@ -363,7 +363,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          1.1k 字
+          1.8k 字
         
       </span>
     
@@ -374,7 +374,7 @@
         
         
         
-          12 分钟
+          18 分钟
         
       </span>
     
@@ -427,7 +427,7 @@
               <p id="updated-time" class="note note-info" style="">
                 
                   
-                    本文最后更新于 2026年7月3日 下午
+                    本文最后更新于 2026年12月18日 下午
                   
                 
               </p>
@@ -458,6 +458,13 @@
 <figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">CentOS/RHEL</span><br>service iptables save<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">Debian/Ubuntu</span><br>iptables-save &gt; /etc/iptables/rules.v4<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">从文件恢复</span><br>iptables-restore &lt; /etc/iptables/rules.v4<br></code></pre></td></tr></table></figure>
 <h3 id="常见排查"><a class="markdownIt-Anchor" href="#常见排查"></a> 常见排查</h3>
 <figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">查看数据包计数</span><br>iptables -L -v -n<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">重置计数器</span><br>iptables -Z<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">检查规则是否生效</span><br>iptables -L INPUT -v -n<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="firewalld"><a class="markdownIt-Anchor" href="#firewalld"></a> firewalld</h2>
+<p>RHEL / CentOS / 麒麟等系统常用，基于 zone（作用域）管理规则。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">查看防火墙状态</span><br>firewall-cmd --state<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">启动 / 停止 / 开机自启</span><br>systemctl start firewalld<br>systemctl stop firewalld<br>systemctl enable firewalld<br>systemctl disable firewalld<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">开放端口（--permanent 永久生效，不加则重启后失效）</span><br>firewall-cmd --zone=public --add-port=80/tcp --permanent<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">关闭端口</span><br>firewall-cmd --zone=public --remove-port=80/tcp --permanent<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">开放 / 查询服务</span><br>firewall-cmd --add-service=http --permanent<br>firewall-cmd --query-service http<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">重载配置使其生效</span><br>firewall-cmd --reload<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">查看已开放的端口</span><br>firewall-cmd --list-port<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">查看当前所有配置</span><br>firewall-cmd --list-all<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>参数含义：<code>--zone</code> 作用域；<code>--add-port=80/tcp</code> 端口/协议格式；<code>--permanent</code> 永久生效，修改后需要执行 <code>firewall-cmd --reload</code> 重载。</p>
+</blockquote>
 
                 
               </div>
@@ -533,7 +540,7 @@
       
         <div class="license-meta-item license-meta-date">
           <div>更新于</div>
-          <div>2026年7月3日</div>
+          <div>2026年12月18日</div>
         </div>
       
       

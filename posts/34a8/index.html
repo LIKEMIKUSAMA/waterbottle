@@ -39,7 +39,7 @@
 <meta property="og:image" content="https://likemikusama.github.io/waterbottle/posts/34a8/MGR%E5%A4%9A%E9%9B%86%E7%BE%A4-%E5%A4%9A%E4%B8%AARouter%E8%BF%90%E8%A1%8C%E9%AA%8C%E8%AF%81.png">
 <meta property="og:image" content="https://likemikusama.github.io/waterbottle/posts/34a8/MGR%E5%A4%9A%E9%9B%86%E7%BE%A4-%E9%80%9A%E8%BF%87SQL%E9%AA%8C%E8%AF%81%E4%B8%BB%E8%8A%82%E7%82%B9.png">
 <meta property="article:published_time" content="2026-04-07T07:06:53.000Z">
-<meta property="article:modified_time" content="2026-11-29T03:25:49.191Z">
+<meta property="article:modified_time" content="2026-12-18T06:31:22.311Z">
 <meta property="article:author" content="水瓶">
 <meta property="article:tag" content="MySQL">
 <meta property="article:tag" content="数据库集群">
@@ -439,7 +439,7 @@
               <p id="updated-time" class="note note-info" style="">
                 
                   
-                    本文最后更新于 2026年11月29日 上午
+                    本文最后更新于 2026年12月18日 下午
                   
                 
               </p>
@@ -470,7 +470,7 @@
 <h3 id="mysql-shell"><a class="markdownIt-Anchor" href="#mysql-shell"></a> Mysql shell</h3>
 <p>可以访问Mysql官方下载地址：<a target="_blank" rel="noopener" href="https://dev.mysql.com/downloads/">https://dev.mysql.com/downloads/</a></p>
 <h4 id="自行搭建集群下mysqlshell的操作"><a class="markdownIt-Anchor" href="#自行搭建集群下mysqlshell的操作"></a> 自行搭建集群下，MysqlShell的操作</h4>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 解压下载的压缩包</span><br>tar -zxvf xxxxxx<br><span class="hljs-comment"># 将bin加进系统环境</span><br>`<span class="hljs-built_in">echo</span> <span class="hljs-string">&#x27;export PATH=&quot;/opt/tools/mysqlshell/bin:$PATH&quot;&#x27;</span> &gt;&gt; ~/.bashrc`<br><span class="hljs-built_in">source</span> ~/.bashrc<br><span class="hljs-comment"># 3. 验证安装</span><br>mysqlsh --version<br></code></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 解压下载的压缩包</span><br>tar -zxvf xxxxxx<br><span class="hljs-comment"># 将bin加进系统环境</span><br><span class="hljs-built_in">echo</span> <span class="hljs-string">&#x27;export PATH=&quot;/opt/tools/mysqlshell/bin:$PATH&quot;&#x27;</span> &gt;&gt; ~/.bashrc<br><span class="hljs-built_in">source</span> ~/.bashrc<br><span class="hljs-comment"># 3. 验证安装</span><br>mysqlsh --version<br></code></pre></td></tr></table></figure>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 使用mysqlsh登录主节点，进行元数据构建供mysql-router使用</span><br>mysqlsh -u &#123;你的用户&#125; -h &#123;节点ip&#125; -p&#123;密码&#125;<br><span class="hljs-comment"># 执行之后会出现类似下方截图的内容</span><br>\js var cluster = dba.createCluster(<span class="hljs-string">&#x27;SQLCluster&#x27;</span>, &#123;adoptFromGR: <span class="hljs-literal">true</span>&#125;);<br><span class="hljs-comment"># 检查集群状态，所有节点均为online即可</span><br>cluster.status();<br><span class="hljs-comment"># 退出</span><br>\<span class="hljs-built_in">exit</span><br></code></pre></td></tr></table></figure>
 <figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">获取集群</span><br>var cluster = dba.getCluster()<br><span class="hljs-meta prompt_"># </span><span class="language-bash">检查集群状态</span><br>cluster.status()<br><span class="hljs-meta prompt_"># </span><span class="language-bash">检查Router状态</span><br>cluster.listRouters()<br></code></pre></td></tr></table></figure>
 <p><img src="Mysqlsh.png" srcset="/waterbottle/img/site/newloading.gif" lazyload alt="Mysqlsh.png" /></p>
@@ -639,7 +639,7 @@
       
         <div class="license-meta-item license-meta-date">
           <div>更新于</div>
-          <div>2026年11月29日</div>
+          <div>2026年12月18日</div>
         </div>
       
       
@@ -680,8 +680,8 @@
                   <article class="post-next col-6">
                     
                     
-                      <a href="/waterbottle/posts/52cd/" title="Linux通用命令操作">
-                        <span class="hidden-mobile">Linux通用命令操作</span>
+                      <a href="/waterbottle/posts/52cd/" title="Linux磁盘扩容">
+                        <span class="hidden-mobile">Linux磁盘扩容</span>
                         <span class="visible-mobile">下一篇</span>
                         <i class="iconfont icon-arrowright"></i>
                       </a>

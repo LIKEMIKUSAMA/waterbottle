@@ -19,24 +19,26 @@
   <meta name="author" content="瓶子">
   <meta name="keywords" content="成长，记录，技术，分享">
   
-    <meta name="description" content="这里是引言">
+    <meta name="description" content="chrony 是目前主流 Linux 发行版（RHEL &#x2F; CentOS 7+、麒麟、Ubuntu 16.04+）默认的时间同步工具，用于替代 ntpd 和 ntpdate。它同步更快、对时钟漂移的修正更平滑，既可以把本机当作客户端同步外网时间，也可以作为内网 NTP 服务器为其他机器授时。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Ubuntu系统操作命令与技巧">
-<meta property="og:url" content="https://likemikusama.github.io/waterbottle/posts/1fa7/">
+<meta property="og:title" content="Linux 时间同步与 Chrony 配置">
+<meta property="og:url" content="https://likemikusama.github.io/waterbottle/posts/44ed/">
 <meta property="og:site_name" content="一个水瓶的灌装之路">
-<meta property="og:description" content="这里是引言">
+<meta property="og:description" content="chrony 是目前主流 Linux 发行版（RHEL &#x2F; CentOS 7+、麒麟、Ubuntu 16.04+）默认的时间同步工具，用于替代 ntpd 和 ntpdate。它同步更快、对时钟漂移的修正更平滑，既可以把本机当作客户端同步外网时间，也可以作为内网 NTP 服务器为其他机器授时。">
 <meta property="og:locale" content="zh_CN">
-<meta property="article:published_time" content="2025-12-02T03:07:19.000Z">
-<meta property="article:modified_time" content="2026-07-03T09:43:50.473Z">
+<meta property="article:published_time" content="2026-12-17T16:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-18T06:30:41.866Z">
 <meta property="article:author" content="水瓶">
-<meta property="article:tag" content="成长，记录，技术，分享">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="chrony">
+<meta property="article:tag" content="时间同步">
 <meta name="twitter:card" content="summary_large_image">
   
   
     <meta name="referrer" content="no-referrer-when-downgrade">
   
   
-  <title>Ubuntu系统操作命令与技巧 - 一个水瓶的灌装之路</title>
+  <title>Linux 时间同步与 Chrony 配置 - 一个水瓶的灌装之路</title>
 
   <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
 
@@ -333,7 +335,7 @@
       <div class="banner-text text-center fade-in-up">
         <div class="h2">
           
-            <span id="subtitle" data-typed-text="Ubuntu系统操作命令与技巧"></span>
+            <span id="subtitle" data-typed-text="Linux 时间同步与 Chrony 配置"></span>
           
         </div>
 
@@ -349,8 +351,8 @@
     
       <span class="post-meta">
         <i class="iconfont icon-date-fill" aria-hidden="true"></i>
-        <time datetime="2025-12-02 11:07" pubdate>
-          2025年12月2日 上午
+        <time datetime="2026-12-18 00:00" pubdate>
+          2026年12月18日 凌晨
         </time>
       </span>
     
@@ -361,7 +363,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          5 字
+          3.5k 字
         
       </span>
     
@@ -372,7 +374,7 @@
         
         
         
-          1 分钟
+          35 分钟
         
       </span>
     
@@ -420,12 +422,12 @@
       <div class="container nopadding-x-md" id="board-ctn">
         <div id="board">
           <article class="post-content mx-auto">
-            <h1 id="seo-header">Ubuntu系统操作命令与技巧</h1>
+            <h1 id="seo-header">Linux 时间同步与 Chrony 配置</h1>
             
               <p id="updated-time" class="note note-info" style="">
                 
                   
-                    本文最后更新于 2026年7月3日 下午
+                    本文最后更新于 2026年12月18日 下午
                   
                 
               </p>
@@ -433,8 +435,116 @@
             
               <div class="markdown-body">
                 
-                <p>这里是引言</p>
+                <p><code>chrony</code> 是目前主流 Linux 发行版（RHEL / CentOS 7+、麒麟、Ubuntu 16.04+）默认的时间同步工具，用于替代 <code>ntpd</code> 和 <code>ntpdate</code>。它同步更快、对时钟漂移的修正更平滑，既可以把本机当作客户端同步外网时间，也可以作为内网 NTP 服务器为其他机器授时。</p>
 <span id="more"></span>
+<hr />
+<h2 id="一-安装与启用"><a class="markdownIt-Anchor" href="#一-安装与启用"></a> 一、安装与启用</h2>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># RHEL / CentOS / 麒麟</span><br>yum -y install chrony<br><br><span class="hljs-comment"># Ubuntu / Debian</span><br>apt install -y chrony<br><br><span class="hljs-comment"># 启动并设为开机自启</span><br>systemctl <span class="hljs-built_in">enable</span> --now chronyd<br><br><span class="hljs-comment"># 查看服务状态</span><br>systemctl status chronyd<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>服务名是 <code>chronyd</code>（带 d）。如果系统之前装过 <code>ntpd</code> 或开启了 <code>systemd-timesyncd</code>，需要先停用，避免多个时间服务抢占时钟：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl <span class="hljs-built_in">disable</span> --now ntpd              <span class="hljs-comment"># 老系统装有 ntpd 时</span><br>systemctl <span class="hljs-built_in">disable</span> --now systemd-timesyncd <span class="hljs-comment"># Ubuntu/Debian</span><br></code></pre></td></tr></table></figure>
+</blockquote>
+<hr />
+<h2 id="二-配置文件说明"><a class="markdownIt-Anchor" href="#二-配置文件说明"></a> 二、配置文件说明</h2>
+<p>配置文件路径：</p>
+<ul>
+<li>RHEL / CentOS / 麒麟：<code>/etc/chrony.conf</code></li>
+<li>Ubuntu / Debian：<code>/etc/chrony/chrony.conf</code></li>
+</ul>
+<p>常用配置项：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs ini"><span class="hljs-comment"># 上游 NTP 时间源，可配置多个，iburst 表示启动时快速发送 4 个包加速同步</span><br>server ntp.ntsc.ac.cn iburst   <span class="hljs-comment"># 国家授时中心</span><br>server ntp.aliyun.com iburst   <span class="hljs-comment"># 阿里云</span><br><span class="hljs-comment"># pool pool.ntp.org iburst     # 也可以使用地址池</span><br><br><span class="hljs-comment"># 记录本机时钟漂移率，重启后能更快恢复准确时间</span><br>driftfile /var/lib/chrony/drift<br><br><span class="hljs-comment"># 前 3 次同步时如果偏差超过 1 秒，直接步进调整；之后只做平滑校准</span><br>makestep 1.0 3<br><br><span class="hljs-comment"># 每隔一段时间把系统时间同步到硬件时钟（RTC）</span><br>rtcsync<br><br><span class="hljs-comment"># 允许哪些网段作为客户端来同步（仅 NTP 服务端需要）</span><br>allow 10.0.0.0/24<br><br><span class="hljs-comment"># 上游全部不可用时，即使本机未同步也以 stratum 10 对外授时（仅 NTP 服务端需要）</span><br>local stratum 10<br><br><span class="hljs-comment"># 日志目录（可选）</span><br>logdir /var/log/chrony<br></code></pre></td></tr></table></figure>
+<p>修改配置后重启生效：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl restart chronyd<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="三-搭建内网-ntp-服务器"><a class="markdownIt-Anchor" href="#三-搭建内网-ntp-服务器"></a> 三、搭建内网 NTP 服务器</h2>
+<p>适用于服务器不能访问外网，或内网机器较多、需要统一时间源的场景。</p>
+<h3 id="31-服务端"><a class="markdownIt-Anchor" href="#31-服务端"></a> 3.1、服务端</h3>
+<ol>
+<li>编辑 <code>/etc/chrony.conf</code>（Ubuntu 为 <code>/etc/chrony/chrony.conf</code>），保留上游时间源（能通外网时），并添加授时配置：</li>
+</ol>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs ini">server ntp.ntsc.ac.cn iburst<br>driftfile /var/lib/chrony/drift<br>makestep 1.0 3<br>rtcsync<br><br><span class="hljs-comment"># 允许内网网段来同步</span><br>allow 10.0.0.0/24<br><span class="hljs-comment"># 上游不可用时继续以本机为时间源对外服务</span><br>local stratum 10<br></code></pre></td></tr></table></figure>
+<ol start="2">
+<li>重启服务并放行 UDP 123 端口：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl restart chronyd<br><br><span class="hljs-comment"># 防火墙放行（按实际使用的防火墙选一条）</span><br>firewall-cmd --permanent --add-port=123/udp &amp;&amp; firewall-cmd --reload<br><span class="hljs-comment"># iptables -A INPUT -p udp --dport 123 -j ACCEPT &amp;&amp; service iptables save</span><br><span class="hljs-comment"># ufw allow 123/udp</span><br><br><span class="hljs-comment"># 确认 123 端口已在监听</span><br>ss -lunp | grep 123<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>完全不通外网的隔离环境：可以注释掉 <code>server</code> 行，只保留 <code>local stratum 10</code> 和 <code>allow</code>，让一台服务器直接作为本地时间源；建议内网至少配置 2 台时间服务器，客户端同时指向它们。</p>
+</blockquote>
+<h3 id="32-客户端"><a class="markdownIt-Anchor" href="#32-客户端"></a> 3.2、客户端</h3>
+<p>编辑客户端的 <code>/etc/chrony.conf</code>，把时间源指向内网服务器即可：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs ini">server 10.0.0.100 iburst<br><span class="hljs-comment"># server 10.0.0.101 iburst   # 有备用时间服务器时一起写上</span><br><br>driftfile /var/lib/chrony/drift<br>makestep 1.0 3<br>rtcsync<br></code></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl restart chronyd<br></code></pre></td></tr></table></figure>
+<hr />
+<h2 id="四-chronyc-常用命令"><a class="markdownIt-Anchor" href="#四-chronyc-常用命令"></a> 四、chronyc 常用命令</h2>
+<p><code>chronyc</code> 是 chrony 的命令行管理工具，常用命令如下：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 查看当前同步状态：Reference ID、Stratum、System time（系统时间偏差）、Last offset 等</span><br>chronyc tracking<br><br><span class="hljs-comment"># 查看时间源列表及状态</span><br>chronyc sources -v<br><br><span class="hljs-comment"># 查看时间源统计信息（偏移、频率、样本数等）</span><br>chronyc sourcestats -v<br><br><span class="hljs-comment"># 立即强制步进校准一次（时钟偏差过大、等不及自动收敛时使用）</span><br>chronyc makestep<br><br><span class="hljs-comment"># 立即对各时间源发起快速同步（burst）</span><br>chronyc -a <span class="hljs-string">&#x27;burst 4/4&#x27;</span><br><br><span class="hljs-comment"># 服务端查看当前有哪些客户端在同步</span><br>chronyc clients<br><br><span class="hljs-comment"># 查看服务端统计信息</span><br>chronyc serverstats<br><br><span class="hljs-comment"># 查看系统时间和 NTP 服务状态</span><br>timedatectl<br><br><span class="hljs-comment"># 修改时区（如需要）</span><br>timedatectl set-timezone Asia/Shanghai<br></code></pre></td></tr></table></figure>
+<h3 id="41-chronyc-sources-状态标识"><a class="markdownIt-Anchor" href="#41-chronyc-sources-状态标识"></a> 4.1、chronyc sources 状态标识</h3>
+<p><code>chronyc sources -v</code> 输出中，时间源前面的标识含义：</p>
+<table>
+<thead>
+<tr>
+<th>标识</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>^*</code></td>
+<td>当前选中的同步源</td>
+</tr>
+<tr>
+<td><code>^+</code></td>
+<td>可用的备用源，参与时间合并</td>
+</tr>
+<tr>
+<td><code>^-</code></td>
+<td>可用但不参与合并的源</td>
+</tr>
+<tr>
+<td><code>^?</code></td>
+<td>不可达或同步失败</td>
+</tr>
+<tr>
+<td><code>^x</code></td>
+<td>时钟异常（falseticker），不可信</td>
+</tr>
+</tbody>
+</table>
+<p>同时关注 <code>Reach</code> 列：<code>377</code> 表示最近 8 次探测全部成功，是正常状态。</p>
+<h3 id="42-同步成功后的参考输出"><a class="markdownIt-Anchor" href="#42-同步成功后的参考输出"></a> 4.2、同步成功后的参考输出</h3>
+<p><code>chronyc tracking</code> 中看到以下关键字段即表示同步正常：</p>
+<ul>
+<li><code>Leap status : Normal</code>：时钟状态正常</li>
+<li><code>Stratum : 2</code>：层级（客户端一般为 2 或 3，小于 16 表示有效）</li>
+<li><code>System time : 0.0000xxxx seconds slow/fast of NTP time</code>：与 NTP 时间的偏差，通常应很小</li>
+</ul>
+<hr />
+<h2 id="五-手动调整时间与硬件时钟"><a class="markdownIt-Anchor" href="#五-手动调整时间与硬件时钟"></a> 五、手动调整时间与硬件时钟</h2>
+<p>没有 NTP 环境或需要临时改时间时：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 手动设置系统时间</span><br><span class="hljs-built_in">date</span> -s <span class="hljs-string">&quot;2026-12-18 10:52:40&quot;</span><br><br><span class="hljs-comment"># 将系统时间写入硬件时钟（RTC）</span><br>hwclock -w<br><span class="hljs-comment"># 老系统也可以用：clock -w</span><br><br><span class="hljs-comment"># 查看硬件时钟</span><br>hwclock -r<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>已经部署 chrony 后，优先用 <code>chronyc makestep</code> 校准，不要手动 <code>date -s</code> 后忘记写硬件时钟。</p>
+</blockquote>
+<hr />
+<h2 id="六-常见问题排查"><a class="markdownIt-Anchor" href="#六-常见问题排查"></a> 六、常见问题排查</h2>
+<h3 id="61-chronyc-sources-全都显示"><a class="markdownIt-Anchor" href="#61-chronyc-sources-全都显示"></a> 6.1、chronyc sources 全都显示 <code>^?</code></h3>
+<p>说明连不上时间服务器，依次排查：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 1. 确认 chronyd 服务正常</span><br>systemctl status chronyd<br>journalctl -u chronyd -n 50 --no-pager<br><br><span class="hljs-comment"># 2. 确认服务器上 UDP 123 已放行</span><br>firewall-cmd --list-all<br>ss -lunp | grep 123<br><br><span class="hljs-comment"># 3. 在客户端测试连通性（nc 或 ntpdate 等等价工具）</span><br>nc -zu 10.0.0.100 123<br></code></pre></td></tr></table></figure>
+<p>常见原因：防火墙未放行 UDP 123、<code>chrony.conf</code> 中 <code>server</code> 地址写错、DNS 解析失败、服务端 <code>allow</code> 网段未包含客户端 IP。</p>
+<h3 id="62-时间偏差很大一直同步不上"><a class="markdownIt-Anchor" href="#62-时间偏差很大一直同步不上"></a> 6.2、时间偏差很大，一直同步不上</h3>
+<ul>
+<li>确认配置中有 <code>makestep 1.0 3</code>，让 chronyd 在前几次同步时直接步进调整；</li>
+<li>也可以手动执行一次 <code>chronyc makestep</code> 强制校准。</li>
+</ul>
+<h3 id="63-chronyd-启动失败"><a class="markdownIt-Anchor" href="#63-chronyd-启动失败"></a> 6.3、chronyd 启动失败</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">systemctl status chronyd<br>journalctl -u chronyd -n 50 --no-pager<br></code></pre></td></tr></table></figure>
+<p>常见原因是配置语法错误（<code>/etc/chrony.conf</code> 写错）或 123 端口被其他时间服务占用，检查是否有 <code>ntpd</code>、<code>systemd-timesyncd</code> 在运行。</p>
+<h3 id="64-与旧方案冲突"><a class="markdownIt-Anchor" href="#64-与旧方案冲突"></a> 6.4、与旧方案冲突</h3>
+<p>如果之前用 <code>ntpdate</code> 配过定时任务，需要先清理，否则会与 chronyd 抢夺系统时钟：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 查看是否有 ntpdate 定时任务</span><br>crontab -l | grep ntpdate<br><span class="hljs-comment"># 编辑删除对应的行</span><br>crontab -e<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>老系统（没有 chrony 的极旧发行版）仍可用 <code>ntpdate ntp.ntsc.ac.cn &amp;&amp; hwclock -w</code> 临时同步，新系统统一用 chrony 即可。</p>
+</blockquote>
 
                 
               </div>
@@ -458,7 +568,7 @@
   
     <span>></span>
     
-  <a href="/waterbottle/categories/Linux/Ubuntu/" class="category-chain-item">Ubuntu</a>
+  <a href="/waterbottle/categories/Linux/%E9%80%9A%E7%94%A8/" class="category-chain-item">通用</a>
   
   
 
@@ -472,6 +582,17 @@
     </div>
   
   
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/waterbottle/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/waterbottle/tags/chrony/" class="print-no-link">#chrony</a>
+      
+        <a href="/waterbottle/tags/%E6%97%B6%E9%97%B4%E5%90%8C%E6%AD%A5/" class="print-no-link">#时间同步</a>
+      
+    </div>
+  
 </div>
 
 
@@ -480,8 +601,8 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>Ubuntu系统操作命令与技巧</div>
-      <div>https://likemikusama.github.io/waterbottle/posts/1fa7/</div>
+      <div>Linux 时间同步与 Chrony 配置</div>
+      <div>https://likemikusama.github.io/waterbottle/posts/44ed/</div>
     </div>
     <div class="license-meta">
       
@@ -493,13 +614,13 @@
       
         <div class="license-meta-item license-meta-date">
           <div>发布于</div>
-          <div>2025年12月2日</div>
+          <div>2026年12月18日</div>
         </div>
       
       
         <div class="license-meta-item license-meta-date">
           <div>更新于</div>
-          <div>2026年7月3日</div>
+          <div>2026年12月18日</div>
         </div>
       
       
@@ -530,18 +651,12 @@
                   <article class="post-prev col-6">
                     
                     
-                      <a href="/waterbottle/posts/6e0f/" title="Docker操作命令与技巧">
-                        <i class="iconfont icon-arrowleft"></i>
-                        <span class="hidden-mobile">Docker操作命令与技巧</span>
-                        <span class="visible-mobile">上一篇</span>
-                      </a>
-                    
                   </article>
                   <article class="post-next col-6">
                     
                     
-                      <a href="/waterbottle/posts/7bf2/" title="红帽（RedHat）系统操作命令与技巧">
-                        <span class="hidden-mobile">红帽（RedHat）系统操作命令与技巧</span>
+                      <a href="/waterbottle/posts/6c76/" title="ETCD集群部署手册">
+                        <span class="hidden-mobile">ETCD集群部署手册</span>
                         <span class="visible-mobile">下一篇</span>
                         <i class="iconfont icon-arrowright"></i>
                       </a>
